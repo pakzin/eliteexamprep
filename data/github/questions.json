@@ -1,0 +1,1989 @@
+[
+  {
+    "answerType": "numeric",
+    "correctAnswer": "3",
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "Move all terms to one side: $x^2 - 5x + 6 = 0$."
+      },
+      {
+        "hint": "Factorise: $(x-2)(x-3)=0$."
+      }
+    ],
+    "images": [],
+    "marks": 2,
+    "paperSlug": "cambridge-igcse-maths-2024-p2",
+    "slug": "solve-quadratic-x2-5x-6",
+    "text": "Solve $x^2 - 5x + 6 = 0$. Give the larger root.",
+    "tolerance": 0.01,
+    "topicSlug": "algebra",
+    "workedSolution": "$$x^2-5x+6=(x-2)(x-3)=0$$ so $x=2$ or $x=3$. The larger root is $3$."
+  },
+  {
+    "answerType": "mcq",
+    "correctAnswer": "b",
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Differentiate term by term."
+      }
+    ],
+    "images": [],
+    "marks": 1,
+    "options": [
+      {
+        "id": "a",
+        "label": "$3x$"
+      },
+      {
+        "id": "b",
+        "label": "$3x^2$"
+      },
+      {
+        "id": "c",
+        "label": "$x^3$"
+      },
+      {
+        "id": "d",
+        "label": "$6x$"
+      }
+    ],
+    "paperSlug": "edexcel-a-level-maths-2024-p1",
+    "slug": "differentiate-x-cubed",
+    "text": "Differentiate $y = x^3$ with respect to $x$.",
+    "topicSlug": "calculus",
+    "workedSolution": "$$\\frac{dy}{dx} = 3x^2$$ by the power rule."
+  },
+  {
+    "answerType": "algebraic",
+    "correctAnswer": "2*x+2",
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Multiply out the bracket."
+      }
+    ],
+    "images": [],
+    "marks": 2,
+    "slug": "expand-2x-plus-1",
+    "text": "Expand and simplify $2(x+1)$.",
+    "topicSlug": "algebra",
+    "workedSolution": "$$2(x+1) = 2x + 2$$"
+  },
+  {
+    "answerType": "numeric",
+    "correctAnswer": "0.5",
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Use $\\sin^2\\theta + \\cos^2\\theta = 1$."
+      }
+    ],
+    "images": [],
+    "marks": 2,
+    "slug": "sin-30-degrees",
+    "text": "Find $\\sin 30^\\circ$. Give your answer as a decimal.",
+    "tolerance": 0.01,
+    "topicSlug": "trigonometry",
+    "workedSolution": "$$\\sin 30^\\circ = \\frac{1}{2} = 0.5$$"
+  },
+  {
+    "answerType": "algebraic",
+    "correctAnswer": "x^2+2*x+1",
+    "difficulty": "hard",
+    "hints": [
+      {
+        "hint": "$(x+1)^2$ means $(x+1)(x+1)$."
+      }
+    ],
+    "images": [],
+    "marks": 3,
+    "slug": "expand-x-plus-1-squared",
+    "text": "Expand $(x+1)^2$.",
+    "topicSlug": "algebra",
+    "workedSolution": "$$(x+1)^2 = x^2 + 2x + 1$$"
+  },
+  {
+    "answerType": "numeric",
+    "correctAnswer": "12",
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "Area $= \\frac{1}{2} \\times$ base $\\times$ height."
+      }
+    ],
+    "images": [],
+    "marks": 2,
+    "slug": "area-triangle-base-6-height-4",
+    "text": "A triangle has base $6$ cm and height $4$ cm. Find its area in cm$^2$.",
+    "tolerance": 0.01,
+    "topicSlug": "geometry",
+    "workedSolution": "$$A = \\tfrac12 \\times 6 \\times 4 = 12\\text{ cm}^2$$"
+  },
+  {
+    "answerType": "mcq",
+    "correctAnswer": "c",
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "The mean is the total divided by how many values there are."
+      }
+    ],
+    "images": [],
+    "marks": 1,
+    "options": [
+      {
+        "id": "a",
+        "label": "$4$"
+      },
+      {
+        "id": "b",
+        "label": "$5$"
+      },
+      {
+        "id": "c",
+        "label": "$6$"
+      },
+      {
+        "id": "d",
+        "label": "$7$"
+      }
+    ],
+    "slug": "mean-of-4-6-8",
+    "text": "Find the mean of $4$, $6$ and $8$.",
+    "topicSlug": "statistics",
+    "workedSolution": "$$\\text{mean} = \\frac{4+6+8}{3} = 6$$"
+  },
+  {
+    "answerType": "numeric",
+    "correctAnswer": "2.5",
+    "difficulty": "hard",
+    "hints": [
+      {
+        "hint": "Differentiate and set the derivative to zero."
+      },
+      {
+        "hint": "$f'(x) = 2x - 5$."
+      }
+    ],
+    "images": [],
+    "marks": 3,
+    "paperSlug": "ib-maths-aa-2025-p1",
+    "slug": "stationary-point-x2-5x",
+    "text": "Find the $x$-coordinate of the stationary point of $f(x) = x^2 - 5x + 1$.",
+    "tolerance": 0.01,
+    "topicSlug": "calculus",
+    "workedSolution": "$$f'(x)=2x-5=0 \\implies x=2.5$$"
+  },
+  {
+    "slug": "solve-linear-3x-plus-4-19",
+    "topicSlug": "algebra",
+    "text": "Solve $3x + 4 = 19$.",
+    "answerType": "numeric",
+    "correctAnswer": "5",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Subtract 4 from both sides first."
+      }
+    ],
+    "workedSolution": "$$3x = 15$$ so $x = 5$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "linear equations"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "factorise-x2-plus-7x-plus-12",
+    "topicSlug": "algebra",
+    "text": "Factorise $x^2 + 7x + 12$. Give your answer as a product of two brackets.",
+    "answerType": "algebraic",
+    "correctAnswer": "(x+3)*(x+4)",
+    "marks": 2,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Find two numbers that add to 7 and multiply to 12."
+      }
+    ],
+    "workedSolution": "The numbers are 3 and 4, so $x^2 + 7x + 12 = (x+3)(x+4)$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "factorising"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "simplify-4a-plus-3b-minus-a",
+    "topicSlug": "algebra",
+    "text": "Simplify $4a + 3b - a$.",
+    "answerType": "algebraic",
+    "correctAnswer": "3*a+3*b",
+    "marks": 1,
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "Collect the $a$ terms together."
+      }
+    ],
+    "workedSolution": "$$4a - a = 3a$$, so the expression is $3a + 3b$.",
+    "images": [],
+    "commandWord": "calculate",
+    "skills": [
+      "collecting like terms"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "nth-term-5-9-13",
+    "topicSlug": "algebra",
+    "text": "The sequence $5, 9, 13, 17, \\dots$ increases by the same amount each time. Find the 10th term.",
+    "answerType": "numeric",
+    "correctAnswer": "41",
+    "marks": 2,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The common difference is 4."
+      }
+    ],
+    "workedSolution": "The $n$th term is $4n + 1$, so the 10th term is $4 \\times 10 + 1 = 41$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "sequences"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "simultaneous-x-plus-y-10",
+    "topicSlug": "algebra",
+    "text": "Solve $x + y = 10$ and $x - y = 2$ simultaneously. Give the value of $x$.",
+    "answerType": "numeric",
+    "correctAnswer": "6",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Add the two equations to eliminate $y$."
+      }
+    ],
+    "workedSolution": "Adding gives $2x = 12$, so $x = 6$ (and $y = 4$).",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "simultaneous equations"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "inequality-largest-integer",
+    "topicSlug": "algebra",
+    "text": "Find the largest integer $x$ satisfying $2x - 3 < 11$.",
+    "answerType": "numeric",
+    "correctAnswer": "6",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Solve the inequality first, then pick the largest whole number below the bound."
+      }
+    ],
+    "workedSolution": "$2x < 14$, so $x < 7$. The largest integer is $6$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "inequalities"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "rearrange-v-u-at",
+    "topicSlug": "algebra",
+    "text": "Given $v = u + at$ with $u = 3$, $v = 23$ and $a = 4$, find $t$.",
+    "answerType": "numeric",
+    "correctAnswer": "5",
+    "marks": 2,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Rearrange to make $t$ the subject before substituting."
+      }
+    ],
+    "workedSolution": "$t = \\frac{v - u}{a} = \\frac{23 - 3}{4} = 5$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "rearranging formulae"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "differentiate-4x2-minus-3x",
+    "topicSlug": "calculus",
+    "text": "Differentiate $y = 4x^2 - 3x$ with respect to $x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "8*x-3",
+    "marks": 1,
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "Differentiate term by term using the power rule."
+      }
+    ],
+    "workedSolution": "$$\\frac{dy}{dx} = 8x - 3$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "differentiation",
+      "power rule"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "integral-3x2-coefficient",
+    "topicSlug": "calculus",
+    "text": "The integral of $3x^2$ is $ax^3 + c$. Find $a$.",
+    "answerType": "numeric",
+    "correctAnswer": "1",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Increase the power by 1 and divide by the new power."
+      }
+    ],
+    "workedSolution": "$\\int 3x^2\\,dx = x^3 + c$, so $a = 1$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "integration"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "gradient-x2-plus-1-at-2",
+    "topicSlug": "calculus",
+    "text": "Find the gradient of $y = x^2 + 1$ at $x = 2$.",
+    "answerType": "numeric",
+    "correctAnswer": "4",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Differentiate, then substitute $x = 2$."
+      }
+    ],
+    "workedSolution": "$\\frac{dy}{dx} = 2x$, so at $x = 2$ the gradient is $4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "differentiation",
+      "gradients"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "stationary-x3-minus-3x-larger",
+    "topicSlug": "calculus",
+    "text": "Find the larger $x$-coordinate of the stationary points of $y = x^3 - 3x$.",
+    "answerType": "numeric",
+    "correctAnswer": "1",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Set the derivative to zero."
+      }
+    ],
+    "workedSolution": "$y' = 3x^2 - 3 = 0$ gives $x = \\pm 1$. The larger value is $1$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "stationary points"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "area-under-2x-0-to-3",
+    "topicSlug": "calculus",
+    "text": "Find the area under $y = 2x$ between $x = 0$ and $x = 3$.",
+    "answerType": "numeric",
+    "correctAnswer": "9",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Integrate $2x$ between the limits."
+      }
+    ],
+    "workedSolution": "$\\int_0^3 2x\\,dx = [x^2]_0^3 = 9$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "definite integrals",
+      "area under a curve"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "differentiate-sin-x",
+    "topicSlug": "calculus",
+    "text": "Differentiate $y = \\sin x$ with respect to $x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "cos(x)",
+    "marks": 1,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Recall the derivative of sine."
+      }
+    ],
+    "workedSolution": "$$\\frac{dy}{dx} = \\cos x$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "differentiation",
+      "trigonometric functions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "tangent-gradient-x2-plus-2x-at-1",
+    "topicSlug": "calculus",
+    "text": "Find the gradient of the tangent to $y = x^2 + 2x$ at $x = 1$.",
+    "answerType": "numeric",
+    "correctAnswer": "4",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The tangent gradient is the derivative at that point."
+      }
+    ],
+    "workedSolution": "$y' = 2x + 2$, so at $x = 1$ the gradient is $4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "tangents"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "second-derivative-x4-at-1",
+    "topicSlug": "calculus",
+    "text": "Given $y = x^4$, find $\\frac{d^2y}{dx^2}$ at $x = 1$.",
+    "answerType": "numeric",
+    "correctAnswer": "12",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Differentiate twice, then substitute."
+      }
+    ],
+    "workedSolution": "$y' = 4x^3$ and $y'' = 12x^2$, so at $x = 1$ the value is $12$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "second derivatives"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "cos-60-degrees",
+    "topicSlug": "trigonometry",
+    "text": "Find $\\cos 60^\\circ$. Give your answer as a decimal.",
+    "answerType": "numeric",
+    "correctAnswer": "0.5",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use the exact value, or a calculator."
+      }
+    ],
+    "workedSolution": "$$\\cos 60^\\circ = \\frac{1}{2} = 0.5$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "exact values"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "tan-45-degrees",
+    "topicSlug": "trigonometry",
+    "text": "Find $\\tan 45^\\circ$.",
+    "answerType": "numeric",
+    "correctAnswer": "1",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "In an isosceles right-angled triangle the opposite and adjacent sides are equal."
+      }
+    ],
+    "workedSolution": "$$\\tan 45^\\circ = 1$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "exact values"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "sin-x-equals-half-acute",
+    "topicSlug": "trigonometry",
+    "text": "Find the acute angle $x$ (in degrees) such that $\\sin x = 0.5$.",
+    "answerType": "numeric",
+    "correctAnswer": "30",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use inverse sine."
+      }
+    ],
+    "workedSolution": "$x = \\sin^{-1}(0.5) = 30^\\circ$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "inverse trigonometric functions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "hypotenuse-3-4",
+    "topicSlug": "trigonometry",
+    "text": "A right-angled triangle has legs of length $3$ cm and $4$ cm. Find the hypotenuse, in cm.",
+    "answerType": "numeric",
+    "correctAnswer": "5",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use Pythagoras' theorem."
+      }
+    ],
+    "workedSolution": "$\\sqrt{3^2 + 4^2} = \\sqrt{25} = 5$ cm.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "Pythagoras"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "sine-rule-find-side",
+    "topicSlug": "trigonometry",
+    "text": "In a triangle, $A = 30^\\circ$, $a = 6$ cm and $B = 90^\\circ$. Use the sine rule to find side $b$, in cm.",
+    "answerType": "numeric",
+    "correctAnswer": "12",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Write $\\frac{a}{\\sin A} = \\frac{b}{\\sin B}$ and solve for $b$."
+      }
+    ],
+    "workedSolution": "$b = \\frac{6 \\sin 90^\\circ}{\\sin 30^\\circ} = \\frac{6}{0.5} = 12$ cm.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "sine rule"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "tan-from-sin-cos",
+    "topicSlug": "trigonometry",
+    "text": "Given $\\sin\\theta = 0.6$ and $\\cos\\theta = 0.8$, find $\\tan\\theta$.",
+    "answerType": "numeric",
+    "correctAnswer": "0.75",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use $\\tan\\theta = \\frac{\\sin\\theta}{\\cos\\theta}$."
+      }
+    ],
+    "workedSolution": "$\\tan\\theta = 0.6 / 0.8 = 0.75$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "trigonometric identities"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "sin-60-decimal",
+    "topicSlug": "trigonometry",
+    "text": "Find $\\sin 60^\\circ$, giving your answer as a decimal to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "0.87",
+    "marks": 1,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use a calculator, or the exact value $\\frac{\\sqrt{3}}{2}$."
+      }
+    ],
+    "workedSolution": "$\\sin 60^\\circ = \\frac{\\sqrt{3}}{2} \\approx 0.87$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "exact values"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "cosine-rule-third-side",
+    "topicSlug": "trigonometry",
+    "text": "A triangle has sides $5$ cm and $6$ cm with included angle $60^\\circ$. Find the third side, in cm, to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "5.57",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use $c^2 = a^2 + b^2 - 2ab\\cos C$."
+      }
+    ],
+    "workedSolution": "$c^2 = 25 + 36 - 2 \\times 5 \\times 6 \\times 0.5 = 31$, so $c \\approx 5.57$ cm.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "cosine rule"
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "slug": "sin-theta-opposite-hypotenuse",
+    "topicSlug": "trigonometry",
+    "text": "In a right-angled triangle the side opposite $\\theta$ is $5$ cm and the hypotenuse is $13$ cm. What is $\\sin\\theta$?",
+    "answerType": "mcq",
+    "correctAnswer": "b",
+    "marks": 1,
+    "difficulty": "medium",
+    "options": [
+      {
+        "id": "a",
+        "label": "$\\frac{13}{5}$"
+      },
+      {
+        "id": "b",
+        "label": "$\\frac{5}{13}$"
+      },
+      {
+        "id": "c",
+        "label": "$\\frac{12}{13}$"
+      },
+      {
+        "id": "d",
+        "label": "$\\frac{5}{12}$"
+      }
+    ],
+    "hints": [
+      {
+        "hint": "Sine is opposite over hypotenuse."
+      }
+    ],
+    "workedSolution": "$$\\sin\\theta = \\frac{5}{13}$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "right-angled trigonometry"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "circumference-r-7",
+    "topicSlug": "geometry",
+    "text": "Find the circumference of a circle of radius $7$ cm, in cm, to the nearest whole number.",
+    "answerType": "numeric",
+    "correctAnswer": "44",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.5,
+    "hints": [
+      {
+        "hint": "Use $C = 2\\pi r$."
+      }
+    ],
+    "workedSolution": "$C = 2\\pi \\times 7 \\approx 44$ cm.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "circles"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "pythagoras-leg-13-5",
+    "topicSlug": "geometry",
+    "text": "A right-angled triangle has hypotenuse $13$ cm and one leg $5$ cm. Find the other leg, in cm.",
+    "answerType": "numeric",
+    "correctAnswer": "12",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Rearrange Pythagoras' theorem."
+      }
+    ],
+    "workedSolution": "$\\sqrt{13^2 - 5^2} = \\sqrt{144} = 12$ cm.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "Pythagoras"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "area-circle-r-3",
+    "topicSlug": "geometry",
+    "text": "Find the area of a circle of radius $3$ cm, in cm$^2$, to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "28.27",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use $A = \\pi r^2$."
+      }
+    ],
+    "workedSolution": "$A = \\pi \\times 9 \\approx 28.27$ cm$^2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "circles"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "volume-cuboid-3-4-5",
+    "topicSlug": "geometry",
+    "text": "Find the volume of a cuboid measuring $3$ cm by $4$ cm by $5$ cm, in cm$^3$.",
+    "answerType": "numeric",
+    "correctAnswer": "60",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Multiply length by width by height."
+      }
+    ],
+    "workedSolution": "$3 \\times 4 \\times 5 = 60$ cm$^3$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "volume"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "third-angle-triangle",
+    "topicSlug": "geometry",
+    "text": "Two angles of a triangle are $50^\\circ$ and $70^\\circ$. Find the third angle, in degrees.",
+    "answerType": "numeric",
+    "correctAnswer": "60",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Angles in a triangle add to $180^\\circ$."
+      }
+    ],
+    "workedSolution": "$180 - 50 - 70 = 60^\\circ$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "angles in a triangle"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "surface-area-cube-4",
+    "topicSlug": "geometry",
+    "text": "Find the total surface area of a cube of side $4$ cm, in cm$^2$.",
+    "answerType": "numeric",
+    "correctAnswer": "96",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "A cube has 6 identical square faces."
+      }
+    ],
+    "workedSolution": "$6 \\times 4^2 = 96$ cm$^2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "surface area"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "midpoint-x-coordinate",
+    "topicSlug": "geometry",
+    "text": "Points $A(2, 3)$ and $B(6, 7)$ are joined. Find the $x$-coordinate of the midpoint of $AB$.",
+    "answerType": "numeric",
+    "correctAnswer": "4",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Average the $x$-coordinates."
+      }
+    ],
+    "workedSolution": "$\\frac{2 + 6}{2} = 4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "coordinate geometry"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "distance-0-0-to-3-4",
+    "topicSlug": "geometry",
+    "text": "Find the distance between $(0, 0)$ and $(3, 4)$.",
+    "answerType": "numeric",
+    "correctAnswer": "5",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use Pythagoras, or the distance formula."
+      }
+    ],
+    "workedSolution": "$\\sqrt{3^2 + 4^2} = 5$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "coordinate geometry"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "similar-triangles-area",
+    "topicSlug": "geometry",
+    "text": "Two similar triangles have corresponding sides $4$ cm and $10$ cm. The smaller triangle has area $8$ cm$^2$. What is the area of the larger triangle, in cm$^2$?",
+    "answerType": "mcq",
+    "correctAnswer": "b",
+    "marks": 2,
+    "difficulty": "medium",
+    "options": [
+      {
+        "id": "a",
+        "label": "$20$"
+      },
+      {
+        "id": "b",
+        "label": "$50$"
+      },
+      {
+        "id": "c",
+        "label": "$32$"
+      },
+      {
+        "id": "d",
+        "label": "$12.5$"
+      }
+    ],
+    "hints": [
+      {
+        "hint": "Areas scale with the square of the length ratio."
+      }
+    ],
+    "workedSolution": "The length ratio is $2.5$, so the area ratio is $2.5^2 = 6.25$, and $8 \\times 6.25 = 50$ cm$^2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "similarity"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "median-3-7-9-11-15",
+    "topicSlug": "statistics",
+    "text": "Find the median of $3, 7, 9, 11, 15$.",
+    "answerType": "numeric",
+    "correctAnswer": "9",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Order the data and take the middle value."
+      }
+    ],
+    "workedSolution": "The ordered data has middle value $9$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "averages"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "mode-2-3-3-5-3-7",
+    "topicSlug": "statistics",
+    "text": "Find the mode of $2, 3, 3, 5, 3, 7$.",
+    "answerType": "numeric",
+    "correctAnswer": "3",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The mode is the most frequent value."
+      }
+    ],
+    "workedSolution": "$3$ occurs three times, more than any other value.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "averages"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "range-4-to-19",
+    "topicSlug": "statistics",
+    "text": "The smallest value in a data set is $4$ and the largest is $19$. Find the range.",
+    "answerType": "numeric",
+    "correctAnswer": "15",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Range is largest minus smallest."
+      }
+    ],
+    "workedSolution": "$19 - 4 = 15$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "range"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "probability-dice-six",
+    "topicSlug": "statistics",
+    "text": "A fair six-sided die is rolled once. Find the probability of rolling a $6$, as a decimal to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "0.17",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "One favourable outcome out of six equally likely outcomes."
+      }
+    ],
+    "workedSolution": "$P(6) = \\frac{1}{6} \\approx 0.17$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "probability"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "probability-two-heads",
+    "topicSlug": "statistics",
+    "text": "Two fair coins are tossed. Find the probability of two heads, as a decimal.",
+    "answerType": "numeric",
+    "correctAnswer": "0.25",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Multiply the probabilities, or list the four outcomes."
+      }
+    ],
+    "workedSolution": "$\\frac{1}{2} \\times \\frac{1}{2} = 0.25$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "probability"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "mean-10-20-30-40",
+    "topicSlug": "statistics",
+    "text": "Find the mean of $10, 20, 30, 40$.",
+    "answerType": "numeric",
+    "correctAnswer": "25",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Add the values and divide by how many there are."
+      }
+    ],
+    "workedSolution": "$\\frac{10 + 20 + 30 + 40}{4} = 25$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "averages"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "measure-affected-by-outliers",
+    "topicSlug": "statistics",
+    "text": "Which average is most affected by an extreme outlier?",
+    "answerType": "mcq",
+    "correctAnswer": "a",
+    "marks": 1,
+    "difficulty": "easy",
+    "options": [
+      {
+        "id": "a",
+        "label": "Mean"
+      },
+      {
+        "id": "b",
+        "label": "Median"
+      },
+      {
+        "id": "c",
+        "label": "Mode"
+      },
+      {
+        "id": "d",
+        "label": "None of them"
+      }
+    ],
+    "hints": [
+      {
+        "hint": "Think about which average uses every value."
+      }
+    ],
+    "workedSolution": "The mean uses every value, so one extreme value can move it a lot.",
+    "images": [],
+    "commandWord": "explain",
+    "skills": [
+      "averages"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "choose-2-from-5",
+    "topicSlug": "statistics",
+    "text": "In how many ways can 2 students be chosen from a group of 5?",
+    "answerType": "numeric",
+    "correctAnswer": "10",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use $\\binom{5}{2}$."
+      }
+    ],
+    "workedSolution": "$\\binom{5}{2} = \\frac{5 \\times 4}{2} = 10$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "combinations"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "population-sd-2-4-4-4-6",
+    "topicSlug": "statistics",
+    "text": "Find the population standard deviation of $2, 4, 4, 4, 6$, to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "1.26",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Find the mean, then the mean squared deviation, then take the square root."
+      }
+    ],
+    "workedSolution": "The mean is $4$ and the variance is $\\frac{4 + 0 + 0 + 0 + 4}{5} = 1.6$, so the standard deviation is $\\sqrt{1.6} \\approx 1.26$.",
+    "images": [],
+    "commandWord": "calculate",
+    "skills": [
+      "standard deviation"
+    ],
+    "estimatedMinutes": 3
+  },
+  {
+    "slug": "remainder-x3-divided-by-x-minus-2",
+    "topicSlug": "algebra-a-level",
+    "text": "When $x^3 - 2x^2 - 5x + 6$ is divided by $(x - 2)$, the remainder is $R$. Find $R$.",
+    "answerType": "numeric",
+    "correctAnswer": "-4",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use the remainder theorem: evaluate at $x = 2$."
+      }
+    ],
+    "workedSolution": "$8 - 8 - 10 + 6 = -4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "remainder theorem"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "expand-3x-plus-2-squared",
+    "topicSlug": "algebra-a-level",
+    "text": "Expand and simplify $(3x + 2)^2$.",
+    "answerType": "algebraic",
+    "correctAnswer": "9*x^2+12*x+4",
+    "marks": 2,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Square the first term, double the product, square the last term."
+      }
+    ],
+    "workedSolution": "$(3x + 2)^2 = 9x^2 + 12x + 4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "expanding brackets"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "surd-root-50",
+    "topicSlug": "algebra-a-level",
+    "text": "Write $\\sqrt{50}$ in the form $a\\sqrt{2}$. Find $a$.",
+    "answerType": "numeric",
+    "correctAnswer": "5",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Write $50 = 25 \\times 2$."
+      }
+    ],
+    "workedSolution": "$\\sqrt{50} = 5\\sqrt{2}$, so $a = 5$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "surds"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "log-base-2-32",
+    "topicSlug": "algebra-a-level",
+    "text": "Find $\\log_2 32$.",
+    "answerType": "numeric",
+    "correctAnswer": "5",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Ask: 2 to what power is 32?"
+      }
+    ],
+    "workedSolution": "$2^5 = 32$, so $\\log_2 32 = 5$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "logarithms"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "solve-2-to-x-16",
+    "topicSlug": "algebra-a-level",
+    "text": "Solve $2^x = 16$.",
+    "answerType": "numeric",
+    "correctAnswer": "4",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Write 16 as a power of 2."
+      }
+    ],
+    "workedSolution": "$2^4 = 16$, so $x = 4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "exponential equations"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "binomial-6-choose-2",
+    "topicSlug": "algebra-a-level",
+    "text": "Find $\\binom{6}{2}$.",
+    "answerType": "numeric",
+    "correctAnswer": "15",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use $\\frac{6!}{2!\\,4!}$."
+      }
+    ],
+    "workedSolution": "$\\binom{6}{2} = 15$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "binomial coefficients"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "simplify-algebraic-fraction",
+    "topicSlug": "algebra-a-level",
+    "text": "Simplify $\\frac{x^2 - 1}{x - 1}$ for $x \\ne 1$.",
+    "answerType": "algebraic",
+    "correctAnswer": "x+1",
+    "marks": 1,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Factorise the numerator first."
+      }
+    ],
+    "workedSolution": "$\\frac{(x-1)(x+1)}{x-1} = x + 1$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "algebraic fractions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "completing-square-constant",
+    "topicSlug": "algebra-a-level",
+    "text": "Write $x^2 + 6x + 5$ in the form $(x + 3)^2 + b$. Find $b$.",
+    "answerType": "numeric",
+    "correctAnswer": "-4",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Expand $(x+3)^2$ and compare."
+      }
+    ],
+    "workedSolution": "$(x + 3)^2 = x^2 + 6x + 9$, so $b = 5 - 9 = -4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "completing the square"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "indices-2-3-times-2-4",
+    "topicSlug": "algebra-a-level",
+    "text": "Write $2^3 \\times 2^4$ as $2^n$. Find $n$.",
+    "answerType": "numeric",
+    "correctAnswer": "7",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Add the indices when multiplying powers of the same base."
+      }
+    ],
+    "workedSolution": "$2^{3+4} = 2^7$, so $n = 7$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "indices"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "equivalent-x2-cubed",
+    "topicSlug": "algebra-a-level",
+    "text": "Which expression is equivalent to $(x^2)^3$?",
+    "answerType": "mcq",
+    "correctAnswer": "b",
+    "marks": 1,
+    "difficulty": "easy",
+    "options": [
+      {
+        "id": "a",
+        "label": "$x^5$"
+      },
+      {
+        "id": "b",
+        "label": "$x^6$"
+      },
+      {
+        "id": "c",
+        "label": "$x^8$"
+      },
+      {
+        "id": "d",
+        "label": "$3x^2$"
+      }
+    ],
+    "hints": [
+      {
+        "hint": "Multiply the indices."
+      }
+    ],
+    "workedSolution": "$(x^2)^3 = x^{2 \\times 3} = x^6$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "indices"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "composite-fg-2",
+    "topicSlug": "functions-ib",
+    "text": "Given $f(x) = 2x + 1$ and $g(x) = x - 3$, find $f(g(2))$.",
+    "answerType": "numeric",
+    "correctAnswer": "-1",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Work out $g(2)$ first, then apply $f$."
+      }
+    ],
+    "workedSolution": "$g(2) = -1$ and $f(-1) = -1$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "composite functions"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "inverse-f-7",
+    "topicSlug": "functions-ib",
+    "text": "Given $f(x) = 3x - 2$, find $f^{-1}(7)$.",
+    "answerType": "numeric",
+    "correctAnswer": "3",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Solve $3x - 2 = 7$."
+      }
+    ],
+    "workedSolution": "$3x = 9$, so $x = 3$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "inverse functions"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "domain-excluded-value",
+    "topicSlug": "functions-ib",
+    "text": "For $f(x) = \\frac{1}{x - 4}$, find the value of $x$ that is not in the domain.",
+    "answerType": "numeric",
+    "correctAnswer": "4",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The denominator cannot be zero."
+      }
+    ],
+    "workedSolution": "$x - 4 = 0$ gives $x = 4$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "domain"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "shifted-parabola-g-2",
+    "topicSlug": "functions-ib",
+    "text": "Given $g(x) = x^2 + 3$, find $g(2)$.",
+    "answerType": "numeric",
+    "correctAnswer": "7",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Substitute $x = 2$."
+      }
+    ],
+    "workedSolution": "$g(2) = 4 + 3 = 7$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "function notation"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "exponential-2-to-3",
+    "topicSlug": "functions-ib",
+    "text": "Given $f(x) = 2^x$, find $f(3)$.",
+    "answerType": "numeric",
+    "correctAnswer": "8",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Substitute $x = 3$."
+      }
+    ],
+    "workedSolution": "$2^3 = 8$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "exponential functions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "log10-100",
+    "topicSlug": "functions-ib",
+    "text": "Given $f(x) = \\log_{10} x$, find $f(100)$.",
+    "answerType": "numeric",
+    "correctAnswer": "2",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Ask: 10 to what power is 100?"
+      }
+    ],
+    "workedSolution": "$10^2 = 100$, so $f(100) = 2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "logarithmic functions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "horizontal-asymptote",
+    "topicSlug": "functions-ib",
+    "text": "The graph of $f(x) = \\frac{1}{x} + 2$ has a horizontal asymptote $y = a$. Find $a$.",
+    "answerType": "numeric",
+    "correctAnswer": "2",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "As $x$ grows large, $\\frac{1}{x}$ tends to 0."
+      }
+    ],
+    "workedSolution": "$y$ approaches $2$, so $a = 2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "asymptotes"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "parity-x-squared",
+    "topicSlug": "functions-ib",
+    "text": "The function $f(x) = x^2$ is best described as:",
+    "answerType": "mcq",
+    "correctAnswer": "a",
+    "marks": 1,
+    "difficulty": "medium",
+    "options": [
+      {
+        "id": "a",
+        "label": "Even"
+      },
+      {
+        "id": "b",
+        "label": "Odd"
+      },
+      {
+        "id": "c",
+        "label": "Neither even nor odd"
+      },
+      {
+        "id": "d",
+        "label": "Both even and odd"
+      }
+    ],
+    "hints": [
+      {
+        "hint": "Check whether $f(-x) = f(x)$."
+      }
+    ],
+    "workedSolution": "$f(-x) = (-x)^2 = x^2 = f(x)$, so $f$ is even.",
+    "images": [],
+    "commandWord": "explain",
+    "skills": [
+      "even and odd functions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "f-of-x-plus-1",
+    "topicSlug": "functions-ib",
+    "text": "Given $f(x) = x^2 + 1$, expand and simplify $f(x + 1)$.",
+    "answerType": "algebraic",
+    "correctAnswer": "x^2+2*x+2",
+    "marks": 2,
+    "difficulty": "hard",
+    "hints": [
+      {
+        "hint": "Substitute $x + 1$ and expand the bracket."
+      }
+    ],
+    "workedSolution": "$f(x+1) = (x+1)^2 + 1 = x^2 + 2x + 2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "function notation",
+      "expanding brackets"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "inverse-2x-plus-4",
+    "topicSlug": "functions-ib",
+    "text": "Find the inverse function of $f(x) = 2x + 4$, as an expression in $x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "(x-4)/2",
+    "marks": 2,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Swap $x$ and $y$, then solve for $y$."
+      }
+    ],
+    "workedSolution": "$x = 2y + 4$ gives $y = \\frac{x - 4}{2}$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "inverse functions"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "differentiate-5x-cubed",
+    "topicSlug": "calculus-ib",
+    "text": "Differentiate $y = 5x^3$ with respect to $x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "15*x^2",
+    "marks": 1,
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "Use the power rule."
+      }
+    ],
+    "workedSolution": "$$\\frac{dy}{dx} = 15x^2$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "differentiation"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "integral-x-0-to-2",
+    "topicSlug": "calculus-ib",
+    "text": "Evaluate $\\int_0^2 x\\,dx$.",
+    "answerType": "numeric",
+    "correctAnswer": "2",
+    "marks": 1,
+    "difficulty": "easy",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Integrate, then evaluate at the limits."
+      }
+    ],
+    "workedSolution": "$[\\frac{x^2}{2}]_0^2 = 2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "definite integrals"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "gradient-e-to-x-at-0",
+    "topicSlug": "calculus-ib",
+    "text": "Find the gradient of $y = e^x$ at $x = 0$.",
+    "answerType": "numeric",
+    "correctAnswer": "1",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The derivative of $e^x$ is $e^x$."
+      }
+    ],
+    "workedSolution": "$y' = e^x$, so at $x = 0$ the gradient is $e^0 = 1$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "exponential functions"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "integral-1-over-x-1-to-2",
+    "topicSlug": "calculus-ib",
+    "text": "Evaluate $\\int_1^2 \\frac{1}{x}\\,dx$, to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "0.69",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The integral of $\\frac{1}{x}$ is $\\ln x$."
+      }
+    ],
+    "workedSolution": "$\\ln 2 - \\ln 1 = \\ln 2 \\approx 0.69$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "definite integrals",
+      "logarithms"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "chain-rule-2x-plus-1-cubed-at-0",
+    "topicSlug": "calculus-ib",
+    "text": "Given $y = (2x + 1)^3$, find $\\frac{dy}{dx}$ at $x = 0$.",
+    "answerType": "numeric",
+    "correctAnswer": "6",
+    "marks": 2,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use the chain rule: multiply by the derivative of the inside."
+      }
+    ],
+    "workedSolution": "$y' = 3(2x+1)^2 \\times 2$, so at $x = 0$ it is $6$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "chain rule"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "product-rule-x-e-x-at-0",
+    "topicSlug": "calculus-ib",
+    "text": "Given $y = xe^x$, find $\\frac{dy}{dx}$ at $x = 0$.",
+    "answerType": "numeric",
+    "correctAnswer": "1",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Use the product rule."
+      }
+    ],
+    "workedSolution": "$y' = e^x + xe^x$, so at $x = 0$ it is $1$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "product rule"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "velocity-t2-plus-3t-at-2",
+    "topicSlug": "calculus-ib",
+    "text": "A particle moves with displacement $s = t^2 + 3t$. Find its velocity when $t = 2$.",
+    "answerType": "numeric",
+    "correctAnswer": "7",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Velocity is the derivative of displacement."
+      }
+    ],
+    "workedSolution": "$v = 2t + 3$, so at $t = 2$ the velocity is $7$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "kinematics"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "max-area-perimeter-20",
+    "topicSlug": "calculus-ib",
+    "text": "A rectangle has perimeter $20$ cm. Find its maximum possible area, in cm$^2$.",
+    "answerType": "numeric",
+    "correctAnswer": "25",
+    "marks": 2,
+    "difficulty": "hard",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "The maximum area for a fixed perimeter is a square."
+      }
+    ],
+    "workedSolution": "A square of side $5$ cm has area $25$ cm$^2$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "optimisation"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "integral-cos-x",
+    "topicSlug": "calculus-ib",
+    "text": "Which is $\\int \\cos x\\,dx$?",
+    "answerType": "mcq",
+    "correctAnswer": "a",
+    "marks": 1,
+    "difficulty": "medium",
+    "options": [
+      {
+        "id": "a",
+        "label": "$\\sin x + c$"
+      },
+      {
+        "id": "b",
+        "label": "$-\\sin x + c$"
+      },
+      {
+        "id": "c",
+        "label": "$\\cos x + c$"
+      },
+      {
+        "id": "d",
+        "label": "$-\\cos x + c$"
+      }
+    ],
+    "hints": [
+      {
+        "hint": "Differentiate each option in your head."
+      }
+    ],
+    "workedSolution": "The derivative of $\\sin x$ is $\\cos x$, so $\\int \\cos x\\,dx = \\sin x + c$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "integration"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "definite-integral-x2-0-to-1",
+    "topicSlug": "calculus-ib",
+    "text": "Evaluate $\\int_0^1 x^2\\,dx$, to 2 decimal places.",
+    "answerType": "numeric",
+    "correctAnswer": "0.33",
+    "marks": 1,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Integrate $x^2$, then evaluate at the limits."
+      }
+    ],
+    "workedSolution": "$[\\frac{x^3}{3}]_0^1 = \\frac{1}{3} \\approx 0.33$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "definite integrals"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "simplify-sin2-plus-cos2",
+    "topicSlug": "trigonometry",
+    "text": "Simplify $\\sin^2 x + \\cos^2 x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "1",
+    "marks": 1,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Recall the Pythagorean identity."
+      }
+    ],
+    "workedSolution": "$$\\sin^2 x + \\cos^2 x = 1$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "trigonometric identities"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "rectangle-area-expression",
+    "topicSlug": "geometry",
+    "text": "A rectangle has length $x + 2$ and width $3$. Give its area as an expression in $x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "3*x+6",
+    "marks": 1,
+    "difficulty": "easy",
+    "hints": [
+      {
+        "hint": "Area is length times width."
+      }
+    ],
+    "workedSolution": "$$3(x + 2) = 3x + 6$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "area",
+      "expanding brackets"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "square-side-from-diagonal",
+    "topicSlug": "geometry",
+    "text": "A square has diagonal $d$. Give the side length of the square in terms of $d$.",
+    "answerType": "algebraic",
+    "correctAnswer": "d/sqrt(2)",
+    "marks": 2,
+    "difficulty": "hard",
+    "hints": [
+      {
+        "hint": "Use Pythagoras with the side as the unknown."
+      }
+    ],
+    "workedSolution": "If the side is $s$, then $s^2 + s^2 = d^2$, so $s = \\frac{d}{\\sqrt{2}}$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "Pythagoras",
+      "surds"
+    ],
+    "estimatedMinutes": 2
+  },
+  {
+    "slug": "mean-expression-x-6-10",
+    "topicSlug": "statistics",
+    "text": "Three numbers are $x$, $6$ and $10$. Give an expression for their mean in terms of $x$.",
+    "answerType": "algebraic",
+    "correctAnswer": "(x+16)/3",
+    "marks": 1,
+    "difficulty": "medium",
+    "hints": [
+      {
+        "hint": "Add the three numbers and divide by 3."
+      }
+    ],
+    "workedSolution": "$$\\frac{x + 6 + 10}{3} = \\frac{x + 16}{3}$$",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "averages"
+    ],
+    "estimatedMinutes": 1
+  },
+  {
+    "slug": "quadratic-parts-a-b",
+    "topicSlug": "algebra-a-level",
+    "text": "The quadratic $x^2 - 5x + 6$ is studied in two parts. Answer each part.",
+    "answerType": "numeric",
+    "correctAnswer": "3",
+    "marks": 4,
+    "difficulty": "medium",
+    "tolerance": 0.01,
+    "hints": [
+      {
+        "hint": "Factorise the quadratic first."
+      }
+    ],
+    "workedSolution": "The quadratic factorises as $(x-2)(x-3)$.",
+    "images": [],
+    "commandWord": "find",
+    "skills": [
+      "factorising",
+      "quadratic equations"
+    ],
+    "estimatedMinutes": 3,
+    "parts": [
+      {
+        "label": "a",
+        "text": "Give the larger root of $x^2 - 5x + 6 = 0$.",
+        "answerType": "numeric",
+        "correctAnswer": "3",
+        "marks": 2,
+        "workedSolution": "$$(x-2)(x-3) = 0$ gives roots 2 and 3; the larger is 3."
+      },
+      {
+        "label": "b",
+        "text": "Give the smaller root of $x^2 - 5x + 6 = 0$.",
+        "answerType": "numeric",
+        "correctAnswer": "2",
+        "marks": 2,
+        "workedSolution": "The smaller root is 2."
+      }
+    ]
+  }
+]

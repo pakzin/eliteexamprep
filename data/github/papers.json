@@ -1,0 +1,32 @@
+[
+  {
+    "boardSlug": "cambridge",
+    "officialUrl": "https://www.cambridgeinternational.org/",
+    "paperNumber": 2,
+    "paperSlug": "cambridge-igcse-maths-2024-p2",
+    "session": "May/June",
+    "slug": "cambridge-igcse-maths-2024-p2",
+    "subjectSlug": "igcse-mathematics",
+    "year": 2024
+  },
+  {
+    "boardSlug": "edexcel",
+    "officialUrl": "https://qualifications.pearson.com/",
+    "paperNumber": 1,
+    "paperSlug": "edexcel-a-level-maths-2024-p1",
+    "session": "May/June",
+    "slug": "edexcel-a-level-maths-2024-p1",
+    "subjectSlug": "a-level-mathematics",
+    "year": 2024
+  },
+  {
+    "boardSlug": "ib",
+    "officialUrl": "https://www.ibo.org/",
+    "paperNumber": 1,
+    "paperSlug": "ib-maths-aa-2025-p1",
+    "session": "May/June",
+    "slug": "ib-maths-aa-2025-p1",
+    "subjectSlug": "ib-mathematics-aa",
+    "year": 2025
+  }
+]

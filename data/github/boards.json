@@ -1,0 +1,22 @@
+[
+  {
+    "name": "International Baccalaureate",
+    "qualificationSlug": "ib",
+    "slug": "ib"
+  },
+  {
+    "name": "Cambridge",
+    "qualificationSlug": "igcse",
+    "slug": "cambridge"
+  },
+  {
+    "name": "Edexcel",
+    "qualificationSlug": "a-level",
+    "slug": "edexcel"
+  },
+  {
+    "name": "AQA",
+    "qualificationSlug": "a-level",
+    "slug": "aqa"
+  }
+]

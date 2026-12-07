@@ -1,0 +1,14 @@
+[
+  {
+    "name": "International Baccalaureate",
+    "slug": "ib"
+  },
+  {
+    "name": "IGCSE",
+    "slug": "igcse"
+  },
+  {
+    "name": "A-Level",
+    "slug": "a-level"
+  }
+]

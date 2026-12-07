@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+*.log
+.DS_Store
+payload-types.ts.bak
+tsconfig.tsbuildinfo
+
+test-results/
+playwright-report/

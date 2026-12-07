@@ -1,0 +1,56 @@
+name: CI
+
+# Automated checks on every push / pull request: typecheck, unit tests,
+# migrations against a real Postgres, and a production build. No
+# credentials are needed — the Postgres service uses throwaway local
+# values, and Cloudinary/Brevo stay unset (local fallbacks), exactly
+# like the local-first setup in README.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Typecheck + unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    name: Migrate + production build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: elite
+          POSTGRES_PASSWORD: elite
+          POSTGRES_DB: elite_exam_prep
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elite -d elite_exam_prep"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URI: postgresql://elite:elite@localhost:5432/elite_exam_prep
+      PAYLOAD_SECRET: ci-only-test-secret-do-not-use-in-production
+      APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run migrate
+      - run: npm run build

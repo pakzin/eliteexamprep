@@ -1,0 +1,151 @@
+import type { CollectionConfig, Where } from 'payload'
+import { auditIp, writeAuditLog } from '../lib/audit'
+import { idOf } from '../lib/access-rules'
+import { actorFromReq, isSuperAdminReq } from './helpers'
+
+export const Users: CollectionConfig = {
+  slug: 'users',
+  admin: {
+    useAsTitle: 'name',
+    defaultColumns: ['name', 'email', 'role', 'organization', 'status'],
+    group: 'Access',
+  },
+  auth: {
+    // Email verification + password reset go through the Brevo SMTP
+    // transport configured in payload.config.ts.
+    verify: {
+      generateEmailSubject: () => 'Verify your Elite Exam Prep account',
+      generateEmailHTML: ({ token }: { token?: string } = {}) =>
+        `<p>Verify your account:</p><p><a href="${process.env.APP_URL ?? ''}/verify?token=${token}">Verify email</a></p>`,
+    },
+    forgotPassword: {
+      generateEmailSubject: () => 'Reset your Elite Exam Prep password',
+      generateEmailHTML: ({ token }: { token?: string } = {}) =>
+        `<p>Reset your password:</p><p><a href="${process.env.APP_URL ?? ''}/reset-password?token=${token}">Reset password</a></p>`,
+    },
+    maxLoginAttempts: 5,
+    lockTime: 10 * 60 * 1000,
+  },
+  fields: [
+    { name: 'name', type: 'text', required: true },
+    {
+      name: 'role',
+      type: 'select',
+      required: true,
+      defaultValue: 'student',
+      options: [
+        { label: 'Super Admin', value: 'superAdmin' },
+        { label: 'Organization Admin', value: 'orgAdmin' },
+        { label: 'Teacher', value: 'teacher' },
+        { label: 'Student', value: 'student' },
+      ],
+      access: {
+        // Only superAdmins (and orgAdmins creating staff in their own
+        // org via the portal, through the server route) may set roles.
+        update: ({ req }) => isSuperAdminReq(req) || req.user?.role === 'orgAdmin',
+      },
+    },
+    {
+      name: 'organization',
+      type: 'relationship',
+      relationTo: 'organizations',
+      // Empty for superAdmin.
+      access: {
+        update: ({ req }) => isSuperAdminReq(req),
+      },
+    },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'invited',
+      options: [
+        { label: 'Invited', value: 'invited' },
+        { label: 'Active', value: 'active' },
+        { label: 'Suspended', value: 'suspended' },
+      ],
+    },
+    { name: 'examDate', type: 'date', admin: { description: 'Student exam date, shown as a countdown on the dashboard.' } },
+  ],
+  hooks: {
+    afterChange: [
+      async ({ doc, previousDoc, operation, req }: any) => {
+        if (operation !== 'update' || !previousDoc) return doc
+        const actions: string[] = []
+        if (previousDoc.role !== doc.role) actions.push('user.roleChanged')
+        if (previousDoc.status !== 'suspended' && doc.status === 'suspended') actions.push('user.deactivated')
+        for (const action of actions) {
+          await writeAuditLog(req.payload, {
+            actorId: req.user?.id ? String(req.user.id) : null,
+            actorRole: req.user?.role ?? null,
+            organizationId: idOf(doc?.organization),
+            action,
+            targetType: 'users',
+            targetId: String(doc.id),
+            before: { role: previousDoc.role, status: previousDoc.status },
+            after: { role: doc.role, status: doc.status },
+            ip: auditIp(req),
+          })
+        }
+        return doc
+      },
+    ],
+  },
+  access: {
+    read: async ({ req }) => {
+      const actor = actorFromReq(req)
+      if (!actor) return false
+      if (actor.role === 'superAdmin') return true
+      if (actor.role === 'student') return { id: { equals: actor.id } } as Where
+      if (!actor.organizationId) return { id: { equals: actor.id } } as Where
+      if (actor.role === 'orgAdmin') {
+        return { organization: { equals: actor.organizationId } } as Where
+      }
+      // Teacher: only students in their own classes (plus themselves).
+      const classes = await req.payload.find({
+        collection: 'classes',
+        where: { teachers: { contains: actor.id } },
+        limit: 100,
+        depth: 0,
+        overrideAccess: true,
+      })
+      const studentIds = new Set<string>()
+      for (const c of classes.docs as unknown as { students?: unknown[] }[]) {
+        for (const s of c.students ?? []) {
+          const id = idOf(s)
+          if (id) studentIds.add(id)
+        }
+      }
+      studentIds.add(actor.id)
+      return { id: { in: [...studentIds] } } as Where
+    },
+    create: ({ req, data }) => {
+      const actor = actorFromReq(req)
+      if (!actor) return false
+      if (actor.role === 'superAdmin') return true
+      // orgAdmin creating a user in their own organization (portal invites
+      // go through the server route, which uses overrideAccess).
+      if (actor.role === 'orgAdmin') {
+        const orgId = idOf((data as { organization?: unknown } | undefined)?.organization)
+        return !!orgId && orgId === actor.organizationId
+      }
+      return false
+    },
+    update: ({ req }) => {
+      const actor = actorFromReq(req)
+      if (!actor) return false
+      if (actor.role === 'superAdmin') return true
+      if (actor.role === 'orgAdmin' && actor.organizationId) {
+        return { organization: { equals: actor.organizationId } } as Where
+      }
+      // Anyone may update their own profile (name / examDate).
+      return { id: { equals: actor.id } } as Where
+    },
+    delete: ({ req }) => isSuperAdminReq(req),
+    // Admin-panel separation: the super admin panel is totally
+    // separate from the portal and the student app. Only superAdmins
+    // may load it; every other signed-in role is refused here, and
+    // no link to /admin exists anywhere in the frontend surfaces.
+    admin: ({ req }) => isSuperAdminReq(req),
+  },
+}

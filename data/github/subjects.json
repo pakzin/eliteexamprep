@@ -1,0 +1,20 @@
+[
+  {
+    "boardSlug": "ib",
+    "name": "IB Mathematics: Analysis and Approaches",
+    "qualificationSlug": "ib",
+    "slug": "ib-mathematics-aa"
+  },
+  {
+    "boardSlug": "cambridge",
+    "name": "IGCSE Mathematics",
+    "qualificationSlug": "igcse",
+    "slug": "igcse-mathematics"
+  },
+  {
+    "boardSlug": "edexcel",
+    "name": "A-Level Mathematics",
+    "qualificationSlug": "a-level",
+    "slug": "a-level-mathematics"
+  }
+]

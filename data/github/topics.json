@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Algebra",
+    "slug": "algebra",
+    "subjectSlug": "igcse-mathematics",
+    "syllabusWeight": 25
+  },
+  {
+    "name": "Algebra",
+    "slug": "algebra-a-level",
+    "subjectSlug": "a-level-mathematics",
+    "syllabusWeight": 25
+  },
+  {
+    "name": "Calculus",
+    "slug": "calculus",
+    "subjectSlug": "a-level-mathematics",
+    "syllabusWeight": 20
+  },
+  {
+    "name": "Geometry",
+    "slug": "geometry",
+    "subjectSlug": "igcse-mathematics",
+    "syllabusWeight": 20
+  },
+  {
+    "name": "Statistics",
+    "slug": "statistics",
+    "subjectSlug": "igcse-mathematics",
+    "syllabusWeight": 15
+  },
+  {
+    "name": "Trigonometry",
+    "slug": "trigonometry",
+    "subjectSlug": "igcse-mathematics",
+    "syllabusWeight": 20
+  },
+  {
+    "name": "Functions",
+    "slug": "functions-ib",
+    "subjectSlug": "ib-mathematics-aa",
+    "syllabusWeight": 20
+  },
+  {
+    "name": "Calculus",
+    "slug": "calculus-ib",
+    "subjectSlug": "ib-mathematics-aa",
+    "syllabusWeight": 25
+  }
+]

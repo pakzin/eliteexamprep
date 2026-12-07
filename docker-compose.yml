@@ -1,0 +1,25 @@
+# Local development database (same engine as Neon: PostgreSQL).
+# The app itself runs on your machine with `npm run dev`; only the
+# database runs in Docker, so hot reload and debugging stay native.
+# Start it with:  docker compose up -d db
+# Later, point DATABASE_URI at Neon instead — no code change needed.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: elite-exam-prep-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-elite}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elite}
+      POSTGRES_DB: ${POSTGRES_DB:-elite_exam_prep}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-elite} -d ${POSTGRES_DB:-elite_exam_prep}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
