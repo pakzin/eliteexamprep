@@ -1,13 +1,43 @@
+import { PageHeader } from '@/components/app/PageHeader'
+import { ErrorState } from '@/components/app/States'
+import { AuditTable, type AuditTableRow } from '@/components/portal/audit-table'
 import { getSessionUser } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format-date'
 import { getPayloadClient } from '@/lib/payload'
 
 export const dynamic = 'force-dynamic'
 
-/** /portal/audit — an orgAdmin sees their own organization's audit entries. */
+/**
+ * /portal/audit — orgAdmin only. The portal layout already
+ * redirects students (to /app) and superAdmins (to /admin), but this
+ * page re-checks the role itself: teachers must never see audit
+ * entries (the auditLogs collection read access and
+ * canAccessAuditLog both return false for teachers), and superAdmins
+ * use the full log in the admin panel.
+ * Scope is decided server-side (organization filter + overrideAccess
+ * Local API); the browser only searches/filters the rows it is given.
+ */
 export default async function AuditPage() {
   const user = await getSessionUser()
-  if (!user || !user.organizationId) return null
+  if (!user) return null
+  if (user.role === 'superAdmin') {
+    return (
+      <div>
+        <PageHeader title="Audit log" description="Super admins see the full audit log in the admin panel." />
+        <ErrorState title="Use the admin panel" description="The full audit log, across all organizations, is in /admin under Operations → Audit Logs." />
+      </div>
+    )
+  }
+  if (user.role !== 'orgAdmin') {
+    return (
+      <div>
+        <PageHeader title="Audit log" description="Grants, invites, role changes, deactivations, class deletions and content publishing." />
+        <ErrorState title="Not available" description="The audit log is only available to your organization's admin." />
+      </div>
+    )
+  }
+  if (!user.organizationId) return null
+
   const payload = await getPayloadClient()
   const entries: any[] = (
     await payload.find({
@@ -20,55 +50,32 @@ export default async function AuditPage() {
     })
   ).docs
 
+  const rows: AuditTableRow[] = entries.map((e) => ({
+    id: String(e.id),
+    actorName:
+      typeof e.actor === 'object'
+        ? (e.actor?.name ?? e.actor?.email ?? 'System')
+        : 'System',
+    actorRole: e.actorRole ?? null,
+    organizationName:
+      typeof e.organization === 'object' ? (e.organization?.name ?? '—') : (user.organization?.name ?? '—'),
+    action: e.action,
+    targetType: e.targetType,
+    targetId: String(e.targetId),
+    before: e.before ?? null,
+    after: e.after ?? null,
+    ip: e.ip ?? null,
+    timeLabel: formatDateTime(e.createdAt),
+    timeIso: e.createdAt,
+  }))
+
   return (
     <div>
-      <h1 className="text-2xl font-bold">Audit log</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Grants, invites, role changes, deactivations, class deletions and content publishing for your organization.
-        The full log is visible to super admins in the admin panel.
-      </p>
-      {entries.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No audit entries yet.</p>
-      ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
-              <tr className="border-b">
-                <th className="py-2 pr-3">When</th>
-                <th className="py-2 pr-3">Action</th>
-                <th className="py-2 pr-3">Actor</th>
-                <th className="py-2 pr-3">Target</th>
-                <th className="py-2">Change</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => (
-                <tr key={String(e.id)} className="border-b align-top">
-                  <td className="py-2 pr-3 whitespace-nowrap">{formatDateTime(e.createdAt)}</td>
-                  <td className="py-2 pr-3 font-medium">{e.action}</td>
-                  <td className="py-2 pr-3">
-                    {typeof e.actor === 'object' ? (e.actor?.name ?? e.actor?.email ?? '—') : '—'}
-                    {e.actorRole ? ` (${e.actorRole})` : ''}
-                  </td>
-                  <td className="py-2 pr-3">
-                    {e.targetType} · {String(e.targetId).slice(0, 8)}
-                  </td>
-                  <td className="py-2 text-slate-600">
-                    {e.before || e.after ? (
-                      <span>
-                        {JSON.stringify(e.before ?? null)} → {JSON.stringify(e.after ?? null)}
-                      </span>
-                    ) : (
-                      '—'
-                    )}
-                    {e.ip ? <span className="block text-xs text-slate-400">IP {e.ip}</span> : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <PageHeader
+        title="Audit log"
+        description="Grants, invites, role changes, deactivations, class deletions and content publishing for your organization. The full log is visible to super admins in the admin panel."
+      />
+      <AuditTable rows={rows} />
     </div>
   )
 }

@@ -54,7 +54,7 @@ async function createOneInvite(
 }
 
 /**
- * POST /api/app/invites — create invites (single, CSV batch, or resend).
+ * POST /api/app/invites — create invites (single, CSV batch, resend, or revoke).
  * Enforces, on the server: the independent-teacher rule, staff-only
  * inviting, and the per-grant seat limit for students.
  */
@@ -110,6 +110,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, emailSent: emailed, ...devAcceptUrl(acceptUrl) })
   }
 
+  // Revoke an existing unaccepted invite. Deleting through the Local
+  // API fires the Invites afterDelete hook, which writes the
+  // `invite.revoked` audit row.
+  if (body?.revokeInviteId) {
+    const existing: any = await payload.findByID({
+      collection: 'invites',
+      id: String(body.revokeInviteId),
+      depth: 0,
+      overrideAccess: true,
+    }).catch(() => null)
+    if (!existing || idOf(existing.organization) !== user.organizationId) {
+      return NextResponse.json({ error: 'Invite not found.' }, { status: 404 })
+    }
+    if (existing.acceptedAt) return NextResponse.json({ error: 'Invite already accepted.' }, { status: 400 })
+    await payload.delete({ collection: 'invites', id: existing.id, overrideAccess: true })
+    return NextResponse.json({ ok: true })
+  }
+
   // CSV batch: { csv: "name,email,class\n..." } — students only.
   // CSV uploads have their own stricter limit: 5 per hour per org.
   if (typeof body?.csv === 'string') {
@@ -156,6 +174,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues.map((i) => i.message).join('; ') }, { status: 400 })
   }
   const { email, role, classId } = parsed.data
+  if (role === 'orgAdmin') {
+    // Organization admins are invited only by a super admin (the
+    // create-organization wizard); staff invites carry teacher/student.
+    return NextResponse.json({ error: 'Only a super admin can invite an organization admin.' }, { status: 403 })
+  }
   if (role === 'teacher') {
     const check = canInviteTeacher({ id: user.id, role: user.role, organizationId: user.organizationId }, org)
     if (!check.allowed) return NextResponse.json({ error: check.reason }, { status: 403 })

@@ -2,6 +2,9 @@
 
 import React from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
 
 /** One-tap session starter used by the dashboard recommendation and the session summary. */
 export function StartSessionButton({
@@ -12,6 +15,8 @@ export function StartSessionButton({
   assignmentId,
   label,
   className,
+  variant = 'default',
+  size = 'default',
 }: {
   subjectId: string
   topicIds: string[]
@@ -20,14 +25,14 @@ export function StartSessionButton({
   assignmentId?: string
   label: string
   className?: string
+  variant?: 'default' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'success'
+  size?: 'default' | 'sm' | 'lg' | 'icon'
 }) {
   const router = useRouter()
   const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
 
   async function start() {
     setBusy(true)
-    setError(null)
     try {
       const res = await fetch('/api/app/sessions', {
         method: 'POST',
@@ -36,32 +41,20 @@ export function StartSessionButton({
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error ?? 'Could not start a session.')
+        toast.error(data.error ?? 'Could not start a session.')
         return
       }
       router.push(`/app/practice/session/${data.sessionId}`)
     } catch {
-      setError('Could not reach the server.')
+      toast.error('Could not reach the server.')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <span>
-      <button
-        type="button"
-        onClick={start}
-        disabled={busy}
-        className={className ?? 'min-h-[44px] rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:opacity-50'}
-      >
-        {busy ? 'Starting…' : label}
-      </button>
-      {error && (
-        <span className="ml-2 text-sm text-red-600" role="alert">
-          {error}
-        </span>
-      )}
-    </span>
+    <Button type="button" onClick={start} loading={busy} variant={variant} size={size} className={className}>
+      {label}
+    </Button>
   )
 }

@@ -1,7 +1,22 @@
 'use client'
 
+import { zodResolver } from '@hookform/resolvers/zod'
 import React from 'react'
 import { useRouter } from 'next/navigation'
+import { Controller, useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+import { z } from 'zod'
+
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { createAssignmentSchema } from '@/lib/validation'
+import { cn } from '@/lib/utils'
+
+type FormValues = z.input<typeof createAssignmentSchema>
 
 interface ClassOption {
   id: string
@@ -20,157 +35,254 @@ interface StudyOption {
   kind: string
 }
 
+const TYPE_OPTIONS = [
+  ['topicPractice', 'Topic practice'],
+  ['quiz', 'Quiz'],
+  ['studyItem', 'Study item'],
+] as const
+
 export function AssignmentForm({
   classes,
   topics,
   studyItems,
+  initialClassId,
+  initialTopicId,
+  onCreated,
 }: {
   classes: ClassOption[]
   topics: TopicOption[]
   studyItems: StudyOption[]
+  /** Pre-fill from `?new=1&classId=…&topicId=…`; unknown ids are ignored. */
+  initialClassId?: string
+  initialTopicId?: string
+  /** Called after a successful create (the Dialog closes on this). */
+  onCreated?: () => void
 }) {
   const router = useRouter()
-  const [classId, setClassId] = React.useState(classes[0]?.id ?? '')
-  const [title, setTitle] = React.useState('')
-  const [type, setType] = React.useState<'topicPractice' | 'quiz' | 'studyItem'>('topicPractice')
-  const [topicIds, setTopicIds] = React.useState<string[]>([])
-  const [quizId, setQuizId] = React.useState('')
-  const [studyItemId, setStudyItemId] = React.useState('')
-  const [questionCount, setQuestionCount] = React.useState(10)
-  const [dueAt, setDueAt] = React.useState('')
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-
+  const [serverError, setServerError] = React.useState<string | null>(null)
+  const validInitialClassId =
+    initialClassId && classes.some((c) => c.id === initialClassId) ? initialClassId : undefined
+  const validInitialTopicIds =
+    initialTopicId && topics.some((t) => t.id === initialTopicId) ? [initialTopicId] : []
+  const defaultValues = {
+    classId: validInitialClassId ?? classes[0]?.id ?? '',
+    title: '',
+    type: 'topicPractice' as const,
+    topicIds: validInitialTopicIds,
+    questionCount: 10,
+    dueAt: '',
+  }
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(createAssignmentSchema),
+    defaultValues,
+  })
+  const type = watch('type')
   const quizzes = studyItems.filter((s) => s.kind === 'quiz')
   const items = studyItems.filter((s) => s.kind !== 'quiz')
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setBusy(true)
+  async function onSubmit(values: FormValues) {
+    setServerError(null)
     try {
       const res = await fetch('/api/app/assignments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classId, title, type, topicIds, quizId: quizId || undefined, studyItemId: studyItemId || undefined, questionCount, dueAt }),
+        body: JSON.stringify({
+          ...values,
+          quizId: values.quizId || undefined,
+          studyItemId: values.studyItemId || undefined,
+        }),
       })
       const data = await res.json().catch(() => null)
       if (!res.ok) {
-        setError(data?.error ?? 'Could not create the assignment.')
+        const message = data?.error ?? 'Could not create the assignment.'
+        setServerError(message)
+        toast.error(message)
         return
       }
+      toast.success(`Assignment "${values.title}" created.`)
+      reset(defaultValues)
       router.refresh()
-      setTitle('')
-      setTopicIds([])
+      onCreated?.()
     } catch {
-      setError('Could not reach the server.')
-    } finally {
-      setBusy(false)
+      setServerError('Could not reach the server.')
+      toast.error('Could not reach the server.')
     }
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 space-y-4 rounded-lg bg-white p-4 ring-1 ring-slate-200">
-      <div>
-        <label htmlFor="assignment-class" className="block text-sm font-medium">
-          Class
-        </label>
-        <select id="assignment-class" value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-1 w-full max-w-md rounded-md bg-white px-3 py-2 ring-1 ring-slate-300">
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="assignment-title" className="block text-sm font-medium">
-          Title
-        </label>
-        <input id="assignment-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} className="mt-1 w-full max-w-md rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
-      </div>
-      <fieldset>
-        <legend className="text-sm font-medium">Type</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {(
-            [
-              ['topicPractice', 'Topic practice'],
-              ['quiz', 'Quiz'],
-              ['studyItem', 'Study item'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className="flex min-h-[44px] items-center gap-2 rounded-md bg-white px-3 py-2 ring-1 ring-slate-300">
-              <input type="radio" name="type" value={value} checked={type === value} onChange={() => setType(value)} />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {type === 'topicPractice' && (
-        <fieldset>
-          <legend className="text-sm font-medium">Topics</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {topics.map((t) => (
-              <label key={t.id} className="flex min-h-[44px] items-center gap-2 rounded-md bg-white px-3 py-2 ring-1 ring-slate-300">
-                <input
-                  type="checkbox"
-                  checked={topicIds.includes(t.id)}
-                  onChange={() => setTopicIds((prev) => (prev.includes(t.id) ? prev.filter((x) => x !== t.id) : [...prev, t.id]))}
-                />
-                {t.name} {t.subjectName ? `· ${t.subjectName}` : ''}
-              </label>
-            ))}
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <div className="space-y-2">
+            <Label htmlFor="assignment-class">Class</Label>
+            <Controller
+              control={control}
+              name="classId"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="assignment-class" className="w-full max-w-md">
+                    <SelectValue placeholder="Choose a class" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {classes.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.classId && (
+              <p className="text-destructive text-sm" role="alert">
+                {errors.classId.message}
+              </p>
+            )}
           </div>
-          <label className="mt-3 block text-sm font-medium">
-            Questions per session{' '}
-            <input type="number" min={1} max={50} value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value))} className="mt-1 w-24 rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
-          </label>
-        </fieldset>
-      )}
-      {type === 'quiz' && (
-        <div>
-          <label htmlFor="assignment-quiz" className="block text-sm font-medium">
-            Quiz
-          </label>
-          <select id="assignment-quiz" value={quizId} onChange={(e) => setQuizId(e.target.value)} className="mt-1 w-full max-w-md rounded-md bg-white px-3 py-2 ring-1 ring-slate-300">
-            <option value="">Choose a quiz…</option>
-            {quizzes.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      {type === 'studyItem' && (
-        <div>
-          <label htmlFor="assignment-study" className="block text-sm font-medium">
-            Study item
-          </label>
-          <select id="assignment-study" value={studyItemId} onChange={(e) => setStudyItemId(e.target.value)} className="mt-1 w-full max-w-md rounded-md bg-white px-3 py-2 ring-1 ring-slate-300">
-            <option value="">Choose a lecture or notes item…</option>
-            {items.map((q) => (
-              <option key={q.id} value={q.id}>
-                {q.title} ({q.kind})
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      <div>
-        <label htmlFor="assignment-due" className="block text-sm font-medium">
-          Due date
-        </label>
-        <input id="assignment-due" type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} required className="mt-1 rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
-      </div>
-      {error && (
-        <p className="text-sm text-red-600" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="submit" disabled={busy} className="min-h-[44px] rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:opacity-50">
-        {busy ? 'Creating…' : 'Create assignment'}
-      </button>
+          <div className="space-y-2">
+            <Label htmlFor="assignment-title">Title</Label>
+            <Input id="assignment-title" maxLength={120} className="max-w-md" aria-invalid={!!errors.title} {...register('title')} />
+            {errors.title && (
+              <p className="text-destructive text-sm" role="alert">
+                {errors.title.message}
+              </p>
+            )}
+          </div>
+          <fieldset>
+            <legend className="text-sm font-medium">Type</legend>
+            <Controller
+              control={control}
+              name="type"
+              render={({ field }) => (
+                <RadioGroup value={field.value} onValueChange={field.onChange} className="mt-2 flex flex-wrap gap-2" aria-label="Assignment type">
+                  {TYPE_OPTIONS.map(([value, label]) => (
+                    <Label
+                      key={value}
+                      htmlFor={`assign-type-${value}`}
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+                    >
+                      <RadioGroupItem id={`assign-type-${value}`} value={value} />
+                      {label}
+                    </Label>
+                  ))}
+                </RadioGroup>
+              )}
+            />
+          </fieldset>
+          {type === 'topicPractice' && (
+            <fieldset>
+              <legend className="text-sm font-medium">Topics</legend>
+              <Controller
+                control={control}
+                name="topicIds"
+                render={({ field }) => (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {topics.map((t) => {
+                      const checked = (field.value ?? []).includes(t.id)
+                      return (
+                        <Label
+                          key={t.id}
+                          htmlFor={`assign-topic-${t.id}`}
+                          className={cn(
+                            'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm',
+                            checked && 'border-primary bg-primary/5',
+                          )}
+                        >
+                          <Checkbox
+                            id={`assign-topic-${t.id}`}
+                            checked={checked}
+                            onCheckedChange={(v) =>
+                              field.onChange(
+                                v ? [...(field.value ?? []), t.id] : (field.value ?? []).filter((x: string) => x !== t.id),
+                              )
+                            }
+                          />
+                          {t.name} {t.subjectName ? `· ${t.subjectName}` : ''}
+                        </Label>
+                      )
+                    })}
+                  </div>
+                )}
+              />
+              <div className="mt-3 space-y-2">
+                <Label htmlFor="assignment-count">Questions per session</Label>
+                <Input id="assignment-count" type="number" min={1} max={50} className="w-24" {...register('questionCount')} />
+                {errors.questionCount && (
+                  <p className="text-destructive text-sm" role="alert">
+                    {errors.questionCount.message}
+                  </p>
+                )}
+              </div>
+            </fieldset>
+          )}
+          {type === 'quiz' && (
+            <div className="space-y-2">
+              <Label htmlFor="assignment-quiz">Quiz</Label>
+              <Controller
+                control={control}
+                name="quizId"
+                render={({ field }) => (
+                  <Select value={field.value ?? ''} onValueChange={(v) => field.onChange(v || undefined)}>
+                    <SelectTrigger id="assignment-quiz" className="w-full max-w-md">
+                      <SelectValue placeholder="Choose a quiz…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {quizzes.map((q) => (
+                        <SelectItem key={q.id} value={q.id}>
+                          {q.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+          )}
+          {type === 'studyItem' && (
+            <div className="space-y-2">
+              <Label htmlFor="assignment-study">Study item</Label>
+              <Controller
+                control={control}
+                name="studyItemId"
+                render={({ field }) => (
+                  <Select value={field.value ?? ''} onValueChange={(v) => field.onChange(v || undefined)}>
+                    <SelectTrigger id="assignment-study" className="w-full max-w-md">
+                      <SelectValue placeholder="Choose a lecture or notes item…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {items.map((q) => (
+                        <SelectItem key={q.id} value={q.id}>
+                          {q.title} ({q.kind})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="assignment-due">Due date</Label>
+            <Input id="assignment-due" type="date" className="w-auto" aria-invalid={!!errors.dueAt} {...register('dueAt')} />
+            {errors.dueAt && (
+              <p className="text-destructive text-sm" role="alert">
+                {errors.dueAt.message}
+              </p>
+            )}
+          </div>
+          {serverError && (
+            <p className="text-destructive text-sm" role="alert">
+              {serverError}
+            </p>
+          )}
+          <Button type="submit" loading={isSubmitting}>
+            Create assignment
+          </Button>
     </form>
   )
 }

@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import React from 'react'
 
+import { Skeleton } from '@/components/ui/skeleton'
+
 export function VerifyEmailClient() {
   const searchParams = useSearchParams()
   const token = searchParams.get('token') ?? ''
@@ -21,13 +23,25 @@ export function VerifyEmailClient() {
 
   if (state === 'done') {
     return (
-      <p className="text-sm">
-        Your email is verified. <Link href="/login" className="text-indigo-600 underline">Sign in</Link>
+      <p className="text-sm" role="status">
+        Your email is verified.{' '}
+        <Link href="/login" className="text-primary underline">
+          Sign in
+        </Link>
       </p>
     )
   }
   if (state === 'error') {
-    return <p className="text-sm text-red-600">That verification link is invalid or has expired. Ask your organization to resend your invite.</p>
+    return (
+      <p className="text-destructive text-sm" role="alert">
+        That verification link is invalid or has expired. Ask your organization to resend your invite.
+      </p>
+    )
   }
-  return <p className="text-sm text-slate-500">Verifying…</p>
+  return (
+    <div className="flex flex-col gap-2" role="status" aria-label="Verifying email">
+      <Skeleton className="h-4 w-48" />
+      <p className="text-muted-foreground text-sm">Verifying…</p>
+    </div>
+  )
 }

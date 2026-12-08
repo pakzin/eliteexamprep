@@ -137,6 +137,13 @@ export const Questions: CollectionConfig = {
     {
       name: 'parts',
       type: 'json',
+      // Per-part correctAnswer/workedSolution live inside this JSON
+      // field, so it needs the same student-hiding rule as the
+      // top-level keys: without it, a student reading via Payload
+      // REST received part answers (Phase 5, live-proven). Server
+      // code reads with overrideAccess and strips part keys itself
+      // in publicSessionQuestion, so sessions are unaffected.
+      access: { read: ({ req }) => req.user?.role !== 'student' },
       admin: {
         description:
           'Multi-part questions: a JSON array of parts (a), (b), (c), each with its own answerType, correctAnswer, marks, hints and workedSolution, under the shared stem above. Leave empty for a single-part question. Example: [{"label":"a","text":"Find x.","answerType":"numeric","correctAnswer":"3","marks":2}]. Parts are validated on save.',

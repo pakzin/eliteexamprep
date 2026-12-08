@@ -1,10 +1,18 @@
 import Link from 'next/link'
+import { BookOpen, CheckCircle2 } from 'lucide-react'
 import { kindLabels } from '@/lib/learning-content'
 import { bestAttempt, newestAttempts, scorePercent } from '@/lib/learning-content'
 import { getSessionUser } from '@/lib/auth'
 import { getPayloadClient } from '@/lib/payload'
 import { loadStudyResources } from '@/lib/study'
 import { idOf } from '@/lib/access-rules'
+import { PageHeader } from '@/components/app/PageHeader'
+import { EmptyState } from '@/components/app/States'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,48 +45,62 @@ export default async function StudyLibraryPage({
     attemptsByContent.set(key, list)
   }
 
+  const selectClass =
+    'border-input bg-background flex h-11 rounded-md border px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
   return (
     <div>
-      <h1 className="text-2xl font-bold">Study library</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Lectures, notes, quizzes and past papers published by the Elite Exam Prep team, for the exams your
-        organization has access to. Quizzes are marked on the server and their answers are only revealed after
-        you submit.
-      </p>
+      <PageHeader
+        title="Study library"
+        description="Lectures, notes, quizzes and past papers published by the Elite Exam Prep team, for the exams your organization has access to. Quizzes are marked on the server and their answers are only revealed after you submit."
+        breadcrumbs={[
+          { label: 'Today', href: '/app' },
+          { label: 'Study library' },
+        ]}
+      />
 
-      <form method="get" className="mt-6 flex flex-wrap gap-3">
-        <label className="text-sm">
-          Type{' '}
-          <select name="kind" defaultValue={params.kind ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="study-kind">Type</Label>
+          <select id="study-kind" name="kind" defaultValue={params.kind ?? ''} className={selectClass}>
             <option value="">All types</option>
             <option value="lecture">Lecture</option>
             <option value="notes">Notes</option>
             <option value="quiz">Quiz</option>
             <option value="paper">Past paper</option>
           </select>
-        </label>
-        <label className="text-sm">
-          Subject{' '}
-          <select name="subject" defaultValue={params.subject ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="study-subject">Subject</Label>
+          <select id="study-subject" name="subject" defaultValue={params.subject ?? ''} className={selectClass}>
             <option value="">All subjects</option>
             {subjects.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </select>
-        </label>
-        <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">Filter</button>
-        <Link href="/app/study" className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">Clear</Link>
+        </div>
+        <Button type="submit">Filter</Button>
+        <Link href="/app/study" className={cn('inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent')}>
+          Clear
+        </Link>
       </form>
 
-      <p className="mt-4 text-sm text-slate-500">
+      <p className="text-muted-foreground mt-4 text-sm tnum">
         {resources.length} item{resources.length === 1 ? '' : 's'}
       </p>
 
       {resources.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">
-          Nothing published yet for these filters. Your organization has no active exam access right now, or no
-          study content has been published for it yet.
-        </p>
+        <div className="mt-3">
+          <EmptyState
+            icon={BookOpen}
+            title="Nothing published yet for these filters"
+            description="Your organization has no active exam access right now, or no study content has been published for it yet."
+            actionLabel="Clear filters"
+            actionHref="/app/study"
+          />
+        </div>
       ) : (
         <ul className="mt-3 space-y-3">
           {resources.map((r) => {
@@ -89,39 +111,51 @@ export default async function StudyLibraryPage({
             const latest = newestAttempts(mine)[0]
             const best = bestAttempt(mine)
             return (
-              <li key={r.id} className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <Link href={`/app/study/${r.id}`} className="min-w-0 break-words hover:underline">
-                    <span className="font-medium">{r.title}</span>
-                  </Link>
-                  <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
-                    {kindLabels[r.kind as keyof typeof kindLabels] ?? r.kind}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  {r.subject?.name ?? ''}
-                  {r.lecture ? ` · ${r.lecture.title}` : ''}
-                  {r.year ? ` · ${r.year}` : ''}
-                  {questionCount ? ` · ${questionCount} question${questionCount === 1 ? '' : 's'}` : ''}
-                  {done && (r.kind === 'lecture' || r.kind === 'notes') ? ' · ✓ Completed' : ''}
-                </p>
-                {r.kind === 'quiz' && mine.length > 0 && (
-                  <p className="mt-1 text-xs text-slate-500">
-                    Latest {latest ? `${scorePercent(latest)}%` : '—'} · Best {best ? `${scorePercent(best)}%` : '—'} · {mine.length} attempt{mine.length === 1 ? '' : 's'}
-                  </p>
-                )}
-                {r.kind === 'quiz' && mine.length === 0 && (
-                  <p className="mt-1 text-xs text-slate-500">Not attempted yet</p>
-                )}
-                <Link href={`/app/study/${r.id}`} className="mt-2 inline-block text-sm text-indigo-600 underline">
-                  {r.kind === 'quiz' ? 'Start quiz' : 'Open'}
-                </Link>
+              <li key={r.id}>
+                <Card>
+                  <CardContent>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <Link href={`/app/study/${r.id}`} className="min-w-0 break-words font-medium hover:underline">
+                        {r.title}
+                      </Link>
+                      <Badge variant="secondary">{kindLabels[r.kind as keyof typeof kindLabels] ?? r.kind}</Badge>
+                    </div>
+                    <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 text-xs">
+                      <span>
+                        {r.subject?.name ?? ''}
+                        {r.lecture ? ` · ${r.lecture.title}` : ''}
+                        {r.year ? ` · ${r.year}` : ''}
+                        {questionCount ? ` · ${questionCount} question${questionCount === 1 ? '' : 's'}` : ''}
+                      </span>
+                      {done && (r.kind === 'lecture' || r.kind === 'notes') && (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 className="size-3" aria-hidden="true" /> Completed
+                        </Badge>
+                      )}
+                    </p>
+                    {r.kind === 'quiz' && mine.length > 0 && (
+                      <p className="text-muted-foreground mt-1 text-xs tnum">
+                        Latest {latest ? `${scorePercent(latest)}%` : '—'} · Best {best ? `${scorePercent(best)}%` : '—'} · {mine.length} attempt
+                        {mine.length === 1 ? '' : 's'}
+                      </p>
+                    )}
+                    {r.kind === 'quiz' && mine.length === 0 && (
+                      <p className="text-muted-foreground mt-1 text-xs">Not attempted yet</p>
+                    )}
+                    <Link
+                      href={`/app/study/${r.id}`}
+                      className="mt-2 inline-block text-sm text-indigo-600 underline dark:text-indigo-400"
+                    >
+                      {r.kind === 'quiz' ? 'Start quiz' : 'Open'}
+                    </Link>
+                  </CardContent>
+                </Card>
               </li>
             )
           })}
         </ul>
       )}
-      <p className="mt-6 text-xs text-slate-400">
+      <p className="text-muted-foreground mt-6 text-xs">
         AI study help and file extraction are not part of this preview: they arrive with the hosted backend.
       </p>
     </div>

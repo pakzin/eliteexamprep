@@ -35,6 +35,21 @@ export async function loginAs(page: Page, email: string, password = DEMO_PASSWOR
   throw new Error(`Sign-in did not redirect for ${email}`)
 }
 
+/** Dismiss the first-sign-in welcome tour if it is showing. The tour
+ * opens on every fresh browser context until skipped, and its modal
+ * overlay blocks clicks on the page behind it — portal/student
+ * journeys that click must call this after signing in. No-op when
+ * no tour is showing (already seen, or superAdmin). */
+export async function dismissTour(page: Page) {
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  try {
+    await skip.waitFor({ state: 'visible', timeout: 5000 })
+    await skip.click()
+  } catch {
+    // No tour showing: nothing to dismiss.
+  }
+}
+
 /** Answer every question in a session runner generically: first MCQ
  * option, or "1" in each text/part input. Then Next / summary. */
 export async function completeSession(page: Page, expectedQuestions: number) {
@@ -48,16 +63,12 @@ export async function completeSession(page: Page, expectedQuestions: number) {
     const feedback = page.getByText(/Correct — well done|Not quite/).first()
     let answered = false
     for (let attempt = 0; attempt < 3 && !answered; attempt++) {
-      const radios = page.locator('input[type="radio"]')
-      if ((await radios.count()) > 0) {
-        // Check the first radio in each group (parts share a name).
-        const names = new Set<string>()
-        for (let r = 0; r < (await radios.count()); r++) {
-          const name = await radios.nth(r).getAttribute('name')
-          if (name && !names.has(name)) {
-            names.add(name)
-            await radios.nth(r).check({ force: true })
-          }
+      // Radix radio groups render buttons with roles, not native
+      // inputs: pick the first option in each group by role.
+      const groups = page.getByRole('radiogroup')
+      if ((await groups.count()) > 0) {
+        for (let g = 0; g < (await groups.count()); g++) {
+          await groups.nth(g).getByRole('radio').first().click()
         }
       } else {
         const inputs = page.locator('input[type="text"], input:not([type])')

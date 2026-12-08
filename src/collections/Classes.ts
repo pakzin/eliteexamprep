@@ -38,6 +38,27 @@ export const Classes: CollectionConfig = {
     },
   ],
   hooks: {
+    // Audit trail for class creation/updates (Phase 5; only
+    // class.deleted existed before). Snapshots carry the name only
+    // — matching the delete hook — to avoid logging large
+    // teacher/student arrays. Deadlock-safe: the organization
+    // referenced here still exists, unlike organization.deleted.
+    afterChange: [
+      async ({ doc, previousDoc, operation, req }: any) => {
+        await writeAuditLog(req.payload, {
+          actorId: req.user?.id ? String(req.user.id) : null,
+          actorRole: req.user?.role ?? null,
+          organizationId: idOf(doc?.organization),
+          action: operation === 'create' ? 'class.created' : 'class.updated',
+          targetType: 'classes',
+          targetId: String(doc.id),
+          before: previousDoc ? { name: previousDoc.name } : null,
+          after: { name: doc.name },
+          ip: auditIp(req),
+        })
+        return doc
+      },
+    ],
     afterDelete: [
       async ({ doc, req }: any) => {
         await writeAuditLog(req.payload, {

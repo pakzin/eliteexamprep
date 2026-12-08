@@ -24,7 +24,7 @@ export type QuestionFilterInput = z.infer<typeof questionFilterSchema>
 export const inviteSchema = z.object({
   email: z.string().email('Enter a valid email address.'),
   name: z.string().min(1).max(100).optional(),
-  role: z.enum(['teacher', 'student']),
+  role: z.enum(['orgAdmin', 'teacher', 'student']),
   classId: z.string().min(1).optional(),
 })
 
@@ -37,24 +37,61 @@ export const csvInviteRowSchema = z.object({
   className: z.string().min(1, 'Class is required.'),
 })
 
+/**
+ * Split one CSV record into fields, honouring double-quoted fields
+ * (embedded commas, escaped `""` quotes). A name like `Doe, Jane`
+ * must stay one field.
+ */
+function splitCsvRecord(record: string): string[] {
+  const fields: string[] = []
+  let field = ''
+  let quoted = false
+  for (let i = 0; i < record.length; i++) {
+    const ch = record[i]
+    if (quoted) {
+      if (ch === '"') {
+        if (record[i + 1] === '"') {
+          field += '"'
+          i++
+        } else {
+          quoted = false
+        }
+      } else {
+        field += ch
+      }
+    } else if (ch === '"') {
+      quoted = true
+    } else if (ch === ',') {
+      fields.push(field.trim())
+      field = ''
+    } else {
+      field += ch
+    }
+  }
+  fields.push(field.trim())
+  return fields
+}
+
 export function parseCsvInvites(text: string): {
   rows: { name: string; email: string; className: string }[]
   errors: { line: number; message: string }[]
 } {
   const rows: { name: string; email: string; className: string }[] = []
   const errors: { line: number; message: string }[] = []
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0)
-  // Tolerate a header row: name,email,class
-  const dataLines = lines.filter(
-    (l, i) => !(i === 0 && /^name\s*,\s*email\s*,\s*class/i.test(l)),
-  )
-  dataLines.forEach((line, index) => {
-    const [name = '', email = '', className = ''] = line
-      .split(',')
-      .map((c) => c.trim().replace(/^"|"$/g, ''))
+  // Physical line numbers: the header (when present) is line 1, so
+  // the first data row reports line 2. Blank lines are skipped but
+  // still count towards the physical numbering.
+  const lines = text.split(/\r?\n/)
+  lines.forEach((rawLine, index) => {
+    const lineNo = index + 1
+    const line = rawLine.trim()
+    if (line.length === 0) return
+    // Tolerate a header row: name,email,class
+    if (index === 0 && /^name\s*,\s*email\s*,\s*class/i.test(line)) return
+    const [name = '', email = '', className = ''] = splitCsvRecord(line)
     const parsed = csvInviteRowSchema.safeParse({ name, email, className })
     if (parsed.success) rows.push(parsed.data)
-    else errors.push({ line: index + 1, message: parsed.error.issues.map((i) => i.message).join('; ') })
+    else errors.push({ line: lineNo, message: parsed.error.issues.map((i) => i.message).join('; ') })
   })
   return { rows, errors }
 }
@@ -124,6 +161,8 @@ export const answerSessionSchema = z.object({
   clientAttemptId: z.string().uuid('clientAttemptId must be a UUID'),
   /** Index of the question in the session (guards against stale clients). */
   index: z.number().int().min(0).optional(),
+  /** Hints revealed before answering (logged with the answer). */
+  hintsUsed: z.number().int().min(0).max(20).optional(),
 })
 
 export type AnswerSessionInput = z.infer<typeof answerSessionSchema>
@@ -141,9 +180,34 @@ export const createAssignmentSchema = z.object({
 
 export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>
 
+export const teacherNotesSchema = z.object({
+  teacherNotes: z.string().max(4000, 'Notes must be 4000 characters or fewer.'),
+})
+
+export type TeacherNotesInput = z.infer<typeof teacherNotesSchema>
+
 export const forgotPasswordSchema = z.object({
   email: z.string().email('Enter a valid email address.'),
 })
+
+export const loginSchema = z.object({
+  email: z.string().email('Enter a valid email address.'),
+  password: z.string().min(1, 'Enter your password.'),
+})
+
+export type LoginInput = z.infer<typeof loginSchema>
+
+export const setPasswordSchema = z
+  .object({
+    password: z.string().min(8, 'Password must be at least 8 characters.'),
+    confirmPassword: z.string().min(1, 'Confirm your password.'),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  })
+
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>
 
 /** One part of a multi-part question (stored as JSON on the question). */
 export const questionPartSchema = z.object({

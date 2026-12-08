@@ -1,10 +1,19 @@
 import Link from 'next/link'
+import { CheckCircle2 } from 'lucide-react'
 import { getSessionUser } from '@/lib/auth'
 import { getPayloadClient } from '@/lib/payload'
 import { idOf } from '@/lib/access-rules'
 import { computeMistakes } from '@/lib/mistakes'
 import { formatDateTime } from '@/lib/format-date'
 import { MathBlock, MathText } from '@/components/MathText'
+import { PageHeader } from '@/components/app/PageHeader'
+import { EmptyState } from '@/components/app/States'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,18 +70,24 @@ export default async function MistakesPage({
     })
     .map((e) => ({ entry: e, question: questions.get(e.questionId) }))
 
+  const selectClass =
+    'border-input bg-background flex h-11 rounded-md border px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
   return (
     <div>
-      <h1 className="text-2xl font-bold">Mistake log</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Every question you got wrong, latest first. An item is marked resolved once you have answered it correctly
-        twice since the last wrong attempt.
-      </p>
+      <PageHeader
+        title="Mistake log"
+        description="Every question you got wrong, latest first. An item is marked resolved once you have answered it correctly twice since the last wrong attempt."
+        breadcrumbs={[
+          { label: 'Today', href: '/app' },
+          { label: 'Mistake log' },
+        ]}
+      />
 
-      <form method="get" className="mt-4 flex flex-wrap gap-3">
-        <label className="text-sm">
-          Subject{' '}
-          <select name="subject" defaultValue={params.subject ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="mistakes-subject">Subject</Label>
+          <select id="mistakes-subject" name="subject" defaultValue={params.subject ?? ''} className={selectClass}>
             <option value="">All subjects</option>
             {subjects.map((s) => (
               <option key={String(s.id)} value={String(s.id)}>
@@ -80,10 +95,10 @@ export default async function MistakesPage({
               </option>
             ))}
           </select>
-        </label>
-        <label className="text-sm">
-          Topic{' '}
-          <select name="topic" defaultValue={params.topic ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="mistakes-topic">Topic</Label>
+          <select id="mistakes-topic" name="topic" defaultValue={params.topic ?? ''} className={selectClass}>
             <option value="">All topics</option>
             {topics.map((t) => (
               <option key={String(t.id)} value={String(t.id)}>
@@ -92,69 +107,81 @@ export default async function MistakesPage({
               </option>
             ))}
           </select>
-        </label>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
-          <input type="checkbox" name="resolved" value="true" defaultChecked={showResolved} /> Show resolved
-        </label>
-        <button type="submit" className="min-h-[44px] rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">
-          Filter
-        </button>
-        <Link href="/app/mistakes" className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">
+        </div>
+        <Label htmlFor="mistakes-resolved" className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <Checkbox id="mistakes-resolved" name="resolved" value="true" defaultChecked={showResolved} />
+          Show resolved
+        </Label>
+        <Button type="submit">Filter</Button>
+        <Link href="/app/mistakes" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')}>
           Clear
         </Link>
       </form>
 
       {items.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No mistakes match these filters. Nice work.</p>
+        <div className="mt-6">
+          <EmptyState
+            icon={CheckCircle2}
+            title="No mistakes match these filters"
+            description="Nice work — either nothing is wrong yet, or the filters hide it. Try clearing the filters."
+            actionLabel="Clear filters"
+            actionHref="/app/mistakes"
+          />
+        </div>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-6 space-y-3">
           {items.map(({ entry, question }) => (
-            <li key={entry.questionId} id={entry.questionId} className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm text-slate-500">
-                  {typeof question.topic === 'object' ? question.topic?.name : ''} · {formatDateTime(entry.latestWrongAt)}
-                </span>
-                <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${entry.resolved ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-red-50 text-red-700 ring-red-200'}`}>
-                  {entry.resolved ? 'Resolved' : 'Open'}
-                </span>
-              </div>
-              <MathBlock text={question.text} className="mt-2 leading-relaxed" />
-              <p className="mt-2 text-sm">
-                Your answer: <MathText text={entry.latestWrongResponse || '(no answer)'} />
-              </p>
-              <p className="mt-1 text-sm">
-                Correct answer: <MathText text={String(question.correctAnswer)} />
-              </p>
-              {question.workedSolution && (
-                <div className="mt-2">
-                  <p className="text-sm font-medium">Worked solution</p>
-                  <MathBlock text={question.workedSolution} className="mt-1 text-sm leading-relaxed" />
-                </div>
-              )}
-              {Array.isArray(question.parts) && question.parts.length > 0 && (
-                <ul className="mt-2 space-y-1 text-sm">
-                  {question.parts.map((p: any) => (
-                    <li key={p.label}>
-                      Part ({p.label}): correct answer <MathText text={String(p.correctAnswer)} />
-                      {p.workedSolution ? (
-                        <>
-                          {' — '}
-                          <MathText text={p.workedSolution} />
-                        </>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-2 text-sm text-slate-500">
-                Correct {entry.correctAfterWrong} of 2 times since this mistake · {entry.totalAttempts} attempt{entry.totalAttempts === 1 ? '' : 's'} in total
-              </p>
-              <Link
-                href={`/app/practice/${entry.questionId}`}
-                className="mt-3 inline-block min-h-[44px] rounded-md bg-indigo-600 px-3 py-2 text-sm text-white"
-              >
-                Try again
-              </Link>
+            <li key={entry.questionId} id={entry.questionId}>
+              <Card>
+                <CardContent>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-muted-foreground text-sm">
+                      {typeof question.topic === 'object' ? question.topic?.name : ''} · {formatDateTime(entry.latestWrongAt)}
+                    </span>
+                    <Badge variant={entry.resolved ? 'success' : 'destructive'}>
+                      {entry.resolved ? 'Resolved' : 'Open'}
+                    </Badge>
+                  </div>
+                  <MathBlock text={question.text} className="mt-2 leading-relaxed" />
+                  <p className="mt-2 text-sm">
+                    Your answer: <MathText text={entry.latestWrongResponse || '(no answer)'} />
+                  </p>
+                  <p className="mt-1 text-sm">
+                    Correct answer: <MathText text={String(question.correctAnswer)} />
+                  </p>
+                  {question.workedSolution && (
+                    <div className="mt-2">
+                      <p className="text-sm font-medium">Worked solution</p>
+                      <MathBlock text={question.workedSolution} className="mt-1 text-sm leading-relaxed" />
+                    </div>
+                  )}
+                  {Array.isArray(question.parts) && question.parts.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {question.parts.map((p: any) => (
+                        <li key={p.label}>
+                          Part ({p.label}): correct answer <MathText text={String(p.correctAnswer)} />
+                          {p.workedSolution ? (
+                            <>
+                              {' — '}
+                              <MathText text={p.workedSolution} />
+                            </>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-muted-foreground mt-2 text-sm tnum">
+                    Correct {entry.correctAfterWrong} of 2 times since this mistake · {entry.totalAttempts} attempt
+                    {entry.totalAttempts === 1 ? '' : 's'} in total
+                  </p>
+                  <Link
+                    href={`/app/practice/${entry.questionId}`}
+                    className={cn(buttonVariants(), 'mt-3 min-h-11')}
+                  >
+                    Try again
+                  </Link>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>

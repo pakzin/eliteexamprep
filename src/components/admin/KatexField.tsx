@@ -15,13 +15,18 @@ export default function KatexField(props: {
 }) {
   const { value, setValue } = useField<string>({ potentiallyStalePath: props.path })
   const text = typeof value === 'string' ? value : ''
+  // Programmatic label association: the label must point at the
+  // textarea (previously a sibling <label> with no htmlFor, so
+  // assistive tech did not name the field).
+  const fieldId = `katex-${(props.path ?? 'field').replace(/[^a-zA-Z0-9_-]/g, '-')}`
   return (
     <div style={{ display: 'grid', gap: 8 }}>
-      <label style={{ fontWeight: 600 }}>
+      <label htmlFor={fieldId} style={{ fontWeight: 600 }}>
         {props.field?.label ?? 'Text'}
         {props.field?.required ? ' *' : ''}
       </label>
       <textarea
+        id={fieldId}
         value={text}
         onChange={(e) => setValue(e.target.value)}
         rows={5}

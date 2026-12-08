@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { normalizeSlug } from '../lib/import-mapper'
-import { actorFromReq, superAdminOnly } from './helpers'
+import { auditIp, writeAuditLog } from '../lib/audit'
+import { actorFromReq, isSuperAdminReq, superAdminOnly } from './helpers'
 
 export const Organizations: CollectionConfig = {
   slug: 'organizations',
@@ -18,6 +19,11 @@ export const Organizations: CollectionConfig = {
       name: 'type',
       type: 'select',
       required: true,
+      // Only superAdmins may change an org's type: the collection
+      // update rule lets orgAdmins edit their own org (branding /
+      // contact details), and without this the type field was
+      // writable by them too (Phase 5).
+      access: { update: ({ req }) => isSuperAdminReq(req) },
       options: [
         { label: 'Institute', value: 'institute' },
         { label: 'Independent Teacher', value: 'independentTeacher' },
@@ -30,6 +36,9 @@ export const Organizations: CollectionConfig = {
       type: 'select',
       required: true,
       defaultValue: 'active',
+      // Same as `type`: suspension/reactivation is a superAdmin
+      // action (Phase 5). OrgAdmins keep editing name/logo/contact.
+      access: { update: ({ req }) => isSuperAdminReq(req) },
       options: [
         { label: 'Active', value: 'active' },
         { label: 'Suspended', value: 'suspended' },
@@ -56,6 +65,61 @@ export const Organizations: CollectionConfig = {
           void req
         }
         return data
+      },
+    ],
+    // Audit trail for organization lifecycle events (Phase 4). Actor
+    // attribution is best-effort: writes through the Local API carry
+    // no user context, so actor/actorRole/ip may be null there.
+    afterChange: [
+      async ({ doc, previousDoc, operation, req }: any) => {
+        let action: string | null = null
+        if (operation === 'create') action = 'organization.created'
+        else if (operation === 'update' && previousDoc) {
+          if (previousDoc.status !== 'suspended' && doc.status === 'suspended') action = 'organization.suspended'
+          else if (previousDoc.status === 'suspended' && doc.status !== 'suspended') action = 'organization.reactivated'
+          else action = 'organization.updated'
+        }
+        if (action) {
+          await writeAuditLog(req.payload, {
+            actorId: req.user?.id ? String(req.user.id) : null,
+            actorRole: req.user?.role ?? null,
+            organizationId: String(doc.id),
+            action,
+            targetType: 'organizations',
+            targetId: String(doc.id),
+            before: previousDoc ? { name: previousDoc.name, status: previousDoc.status } : null,
+            after: { name: doc.name, status: doc.status },
+            ip: auditIp(req),
+          })
+        }
+        return doc
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }: any) => {
+        // organizationId MUST be null here: the audit row's
+        // organization is a foreign key to this very row, and the
+        // audit insert runs on a separate pool connection outside
+        // the delete transaction. Referencing the row being deleted
+        // makes the insert wait on the delete transaction, which
+        // waits on this hook — a deadlock that wedged the database
+        // for minutes (verified live, twice). The deleted org's id
+        // is still recorded in targetId, and the row is visible to
+        // superAdmins in /admin; orgAdmins filter by their own
+        // (still existing) organization, so nothing they should see
+        // is lost.
+        await writeAuditLog(req.payload, {
+          actorId: req.user?.id ? String(req.user.id) : null,
+          actorRole: req.user?.role ?? null,
+          organizationId: null,
+          action: 'organization.deleted',
+          targetType: 'organizations',
+          targetId: String(doc.id),
+          before: { name: doc.name, status: doc.status },
+          after: null,
+          ip: auditIp(req),
+        })
+        return doc
       },
     ],
   },

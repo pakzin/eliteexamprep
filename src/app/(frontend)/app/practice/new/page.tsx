@@ -1,4 +1,6 @@
-import Link from 'next/link'
+import { PageHeader } from '@/components/app/PageHeader'
+import { EmptyState } from '@/components/app/States'
+import { BookOpen } from 'lucide-react'
 import { getSessionUser } from '@/lib/auth'
 import { getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
@@ -10,9 +12,14 @@ export const dynamic = 'force-dynamic'
 export default async function PracticeNewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ topic?: string }>
+  searchParams: Promise<{ topic?: string; topics?: string }>
 }) {
   const params = await searchParams
+  const preselectedTopicIds = params.topics
+    ? params.topics.split(',').map((t) => t.trim()).filter(Boolean)
+    : params.topic
+      ? [params.topic]
+      : []
   const user = await getSessionUser()
   if (!user || !user.organizationId) return null
   const payload = await getPayloadClient()
@@ -77,22 +84,22 @@ export default async function PracticeNewPage({
 
   return (
     <div className="max-w-2xl">
-      <Link href="/app" className="text-sm text-indigo-600 underline">
-        ← Back to dashboard
-      </Link>
-      <h1 className="mt-3 text-2xl font-bold">Start a practice session</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Pick a subject and topics. Questions are weighted towards your weakest topics, and questions you answered
-        correctly in the last 7 days are held back when there are alternatives.
-      </p>
+      <PageHeader
+        title="Start a practice session"
+        description="Pick a subject and topics. Questions are weighted towards your weakest topics, and questions you answered correctly in the last 7 days are held back when there are alternatives."
+        breadcrumbs={[
+          { label: 'Today', href: '/app' },
+          { label: 'Start a practice session' },
+        ]}
+      />
       {formSubjects.length === 0 ? (
-        <p className="mt-4 rounded-lg bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200">
-          Your organization has no live exam access right now. Contact your teacher.
-        </p>
+        <EmptyState
+          icon={BookOpen}
+          title="No live exam access"
+          description="Your organization has no live exam access right now. Contact your teacher."
+        />
       ) : (
-        <div className="mt-6">
-          <PracticeNewForm subjects={formSubjects} preselectedTopicId={params.topic} reviewBySubject={reviewBySubject} />
-        </div>
+        <PracticeNewForm subjects={formSubjects} preselectedTopicIds={preselectedTopicIds} reviewBySubject={reviewBySubject} />
       )}
     </div>
   )

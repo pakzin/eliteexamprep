@@ -118,6 +118,7 @@ export const LearningContents: CollectionConfig = {
       defaultValue: 'draft',
       options: [
         { label: 'Draft', value: 'draft' },
+        { label: 'In review', value: 'in review' },
         { label: 'Published', value: 'published' },
       ],
       admin: { description: 'Only published items reach students. Publishing snapshots the document and bumps the revision.' },

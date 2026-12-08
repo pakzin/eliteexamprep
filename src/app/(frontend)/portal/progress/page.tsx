@@ -1,32 +1,43 @@
 import Link from 'next/link'
+
 import { getSessionUser } from '@/lib/auth'
-import { formatDateTime } from '@/lib/format-date'
+import { formatDate } from '@/lib/format-date'
 import { getPayloadClient } from '@/lib/payload'
 import { idOf } from '@/lib/access-rules'
 import { loadPortalReport } from '@/lib/portal-report'
-import { MathText } from '@/components/MathText'
+import { calculateMastery, type MasteryLabel } from '@/lib/mastery'
+import { PageHeader } from '@/components/app/PageHeader'
+import { buttonVariants } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { ProgressMasteryTable, type ProgressMasteryRow } from '@/components/portal/progress-mastery-table'
+import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
-const CELL_STYLES: Record<string, string> = {
-  'Insufficient data': 'bg-slate-100 text-slate-500',
-  Weak: 'bg-red-100 text-red-800',
-  Developing: 'bg-amber-100 text-amber-800',
-  Secure: 'bg-emerald-100 text-emerald-800',
+const selectClass =
+  'border-input bg-background flex h-11 w-full min-w-0 rounded-md border px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/** A `YYYY-MM-DD` query value, or null when absent/invalid. */
+function parseDateParam(value: string | undefined): number | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const time = Date.parse(value)
+  return Number.isNaN(time) ? null : time
 }
 
 /**
- * Class progress heatmap: students as rows, topics as columns,
- * cells coloured by mastery band (grey = insufficient data, with
- * the band as text too — colour is never the only signal). Click
- * a cell to see that student's attempts on that topic. Sticky
- * first column, horizontal scroll, usable with 60 students.
- * Filters and the CSV export are kept from the previous view.
+ * Class progress as per-student-per-topic rows on DataTable
+ * (search, sort, pagination, CSV export). Class and topic
+ * filters scope the report on the server; the date-range filter
+ * re-derives mastery and attempt counts from attempts inside
+ * the range, using the same `calculateMastery` the report uses,
+ * so the numbers always describe the selected period. With no
+ * date range the rows are the report's all-time per-topic data.
+ * The heatmap itself lives on each class page.
  */
 export default async function ProgressPage({
   searchParams,
 }: {
-  searchParams: Promise<{ classId?: string; topicId?: string; studentId?: string; detailTopicId?: string }>
+  searchParams: Promise<{ classId?: string; topicId?: string; from?: string; to?: string }>
 }) {
   const params = await searchParams
   const user = await getSessionUser()
@@ -39,149 +50,161 @@ export default async function ProgressPage({
     topicId: params.topicId,
   })
 
-  const csvHref = `/api/app/progress?format=csv${params.classId ? `&classId=${params.classId}` : ''}${params.topicId ? `&topicId=${params.topicId}` : ''}`
+  let fromTime = parseDateParam(params.from)
+  let toTime = parseDateParam(params.to)
+  if (toTime !== null) toTime += 24 * 60 * 60 * 1000 // `to` is inclusive: end of that day
+  if (fromTime !== null && toTime !== null && fromTime > toTime) {
+    const swapped = fromTime
+    fromTime = toTime
+    toTime = swapped
+  }
+  const rangeActive = fromTime !== null || toTime !== null
 
-  // Cell detail: the selected student's attempts on the selected topic.
-  let detailAttempts: any[] = []
-  let detailStudent: { name: string } | null = null
-  let detailTopicName = ''
-  if (params.studentId && params.detailTopicId) {
-    detailAttempts = (
+  // Attempts inside the selected range, for the students in scope
+  // only. Skipped entirely when no date range is selected.
+  const attemptsByStudent = new Map<string, any[]>()
+  if (rangeActive && report.students.length > 0) {
+    const studentIds = report.students.map((s) => s.id)
+    const attempts: any[] = (
       await payload.find({
         collection: 'attempts',
-        where: { user: { equals: params.studentId } },
+        where: { user: { in: studentIds } },
         sort: '-attemptedAt',
-        limit: 200,
+        limit: 2000,
         depth: 1,
         overrideAccess: true,
       })
-    ).docs.filter((a: any) => idOf(a.question?.topic) === params.detailTopicId)
-    const stu = report.students.find((s) => s.id === params.studentId)
-    detailStudent = stu ? { name: stu.name } : null
-    detailTopicName = report.topics.find((t) => t.id === params.detailTopicId)?.name ?? ''
+    ).docs
+    for (const attempt of attempts) {
+      const attemptedAt = new Date(attempt.attemptedAt).getTime()
+      if (fromTime !== null && attemptedAt < fromTime) continue
+      if (toTime !== null && attemptedAt >= toTime) continue
+      const sid = idOf(attempt.user) ?? String(attempt.user)
+      const list = attemptsByStudent.get(sid) ?? []
+      list.push(attempt)
+      attemptsByStudent.set(sid, list)
+    }
   }
 
-  const baseQuery = `${params.classId ? `classId=${params.classId}&` : ''}${params.topicId ? `topicId=${params.topicId}&` : ''}`
+  const classByName = new Map<string, { id: string; name: string }>()
+  for (const klass of report.classes) {
+    if (!classByName.has(klass.name)) classByName.set(klass.name, klass)
+  }
+
+  const rows: ProgressMasteryRow[] = report.students.flatMap((student) => {
+    const classes = student.classes
+      .map((name) => classByName.get(name))
+      .filter((c): c is { id: string; name: string } => Boolean(c))
+      .filter((c, i, all) => all.findIndex((x) => x.id === c.id) === i)
+    const inRange = attemptsByStudent.get(student.id) ?? []
+    const lastInRange = inRange[0]?.attemptedAt ?? null
+    return report.topics.map((topic) => {
+      if (rangeActive) {
+        const scoped = inRange.filter((a) => idOf(a.question?.topic) === topic.id)
+        const calc = calculateMastery(
+          scoped.map((a) => ({ isCorrect: Boolean(a.isCorrect), attemptedAt: a.attemptedAt })),
+        )
+        return {
+          id: `${student.id}-${topic.id}`,
+          studentId: student.id,
+          studentName: student.name,
+          studentEmail: student.email,
+          classes,
+          topicId: topic.id,
+          topicName: topic.name,
+          subjectName: topic.subjectName,
+          label: calc.label,
+          mastery: calc.mastery,
+          attemptCount: calc.attemptCount,
+          lastActivityLabel: formatDate(lastInRange),
+        }
+      }
+      const cell = student.perTopic.find((c) => c.topicId === topic.id)
+      return {
+        id: `${student.id}-${topic.id}`,
+        studentId: student.id,
+        studentName: student.name,
+        studentEmail: student.email,
+        classes,
+        topicId: topic.id,
+        topicName: topic.name,
+        subjectName: topic.subjectName,
+        label: (cell?.label ?? 'Insufficient data') as MasteryLabel,
+        mastery: cell?.mastery ?? null,
+        attemptCount: cell?.attemptCount ?? 0,
+        lastActivityLabel: formatDate(student.lastActivityAt),
+      }
+    })
+  })
+
+  const rangeDescription = rangeActive
+    ? `Mastery and attempts reflect ${fromTime !== null ? formatDate(new Date(fromTime)) : 'the start'} – ${toTime !== null ? formatDate(new Date(toTime - 1)) : 'today'}.`
+    : 'All-time mastery and attempts per student and topic.'
+
+  const filters = (
+    <form method="get" className="flex flex-wrap items-end gap-3">
+      <div className="grid min-w-0 flex-1 gap-1.5 sm:flex-none">
+        <Label htmlFor="progress-class">Class</Label>
+        <select id="progress-class" name="classId" defaultValue={params.classId ?? ''} className={selectClass}>
+          <option value="">All classes</option>
+          {report.classes.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid min-w-0 flex-1 gap-1.5 sm:flex-none">
+        <Label htmlFor="progress-topic">Topic</Label>
+        <select id="progress-topic" name="topicId" defaultValue={params.topicId ?? ''} className={selectClass}>
+          <option value="">All topics</option>
+          {report.topics.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+              {t.subjectName ? ` — ${t.subjectName}` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid min-w-0 flex-1 gap-1.5 sm:flex-none">
+        <Label htmlFor="progress-from">From</Label>
+        <input
+          id="progress-from"
+          type="date"
+          name="from"
+          defaultValue={params.from ?? ''}
+          className={selectClass}
+        />
+      </div>
+      <div className="grid min-w-0 flex-1 gap-1.5 sm:flex-none">
+        <Label htmlFor="progress-to">To</Label>
+        <input id="progress-to" type="date" name="to" defaultValue={params.to ?? ''} className={selectClass} />
+      </div>
+      <button type="submit" className={cn(buttonVariants(), 'min-h-11')}>
+        Filter
+      </button>
+      <Link href="/portal/progress" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')}>
+        Clear
+      </Link>
+    </form>
+  )
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Class progress</h1>
-        <a href={csvHref} className="min-h-[44px] rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">
-          Export CSV
-        </a>
-      </div>
-      <form method="get" className="mt-4 flex flex-wrap gap-3">
-        <label className="text-sm">
-          Class{' '}
-          <select name="classId" defaultValue={params.classId ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
-            <option value="">All classes</option>
-            {report.classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Topic{' '}
-          <select name="topicId" defaultValue={params.topicId ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
-            <option value="">All topics</option>
-            {report.topics.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-                {t.subjectName ? ` — ${t.subjectName}` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="min-h-[44px] rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">
-          Filter
-        </button>
-        <Link href="/portal/progress" className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">
-          Clear
-        </Link>
-      </form>
-
-      {report.students.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No students in scope yet.</p>
-      ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left text-sm">
-            <thead>
-              <tr>
-                <th className="sticky left-0 z-10 border-b bg-slate-50 px-3 py-2">Student</th>
-                {report.topics.map((t) => (
-                  <th key={t.id} className="min-w-[110px] border-b bg-slate-50 px-2 py-2">
-                    {t.name}
-                    {t.subjectName ? <span className="block text-xs font-normal text-slate-500">{t.subjectName}</span> : null}
-                  </th>
-                ))}
-                <th className="border-b bg-slate-50 px-3 py-2">Flags</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.students.map((row) => (
-                <tr key={row.id} className="border-b">
-                  <td className="sticky left-0 z-10 border-b bg-white px-3 py-2">
-                    <strong>{row.name}</strong>
-                    <br />
-                    <span className="text-slate-500">
-                      {row.attempts} attempts · {row.accuracy === null ? '—' : `${Math.round(row.accuracy * 100)}%`}
-                    </span>
-                  </td>
-                  {row.perTopic.map((cell) => (
-                    <td key={cell.topicId} className="border-b px-1 py-1">
-                      <Link
-                        href={`/portal/progress?${baseQuery}studentId=${row.id}&detailTopicId=${cell.topicId}`}
-                        aria-label={`${row.name}, ${cell.topicName}: ${cell.label}, ${cell.attemptCount} attempts`}
-                        className={`block min-h-[44px] rounded-md px-2 py-2 text-center font-medium ${CELL_STYLES[cell.label] ?? CELL_STYLES['Insufficient data']}`}
-                      >
-                        {cell.label === 'Insufficient data' ? 'No data' : cell.label} ({cell.attemptCount})
-                      </Link>
-                    </td>
-                  ))}
-                  <td className="border-b px-3 py-2">
-                    {row.flags.length === 0 ? (
-                      <span className="text-slate-400">—</span>
-                    ) : (
-                      <ul className="space-y-1">
-                        {row.flags.map((f) => (
-                          <li key={f.type}>
-                            <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 ring-1 ring-red-200">{f.detail}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {params.studentId && params.detailTopicId && (
-        <section className="mt-8" aria-label="Cell detail">
-          <h2 className="text-lg font-semibold">
-            {detailStudent?.name ?? 'Student'} — {detailTopicName}: attempts
-          </h2>
-          {detailAttempts.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">No attempts on this topic yet.</p>
-          ) : (
-            <ul className="mt-3 space-y-2">
-              {detailAttempts.map((a: any) => (
-                <li key={String(a.id)} className="rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200">
-                  <MathText text={typeof a.question === 'object' ? (a.question?.text ?? '') : ''} />
-                  <p className="mt-1 text-sm text-slate-500">
-                    {a.isCorrect ? 'Correct' : 'Incorrect'} · answer: <MathText text={a.response} /> · {formatDateTime(a.attemptedAt)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      <PageHeader
+        title="Class progress"
+        description={`${rangeDescription} The heatmap for a class lives on its class page.`}
+        breadcrumbs={[
+          { label: 'Needs attention', href: '/portal' },
+          { label: 'Class progress' },
+        ]}
+        action={
+          <Link href="/portal/classes" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')}>
+            View classes & heatmaps
+          </Link>
+        }
+      />
+      <ProgressMasteryTable rows={rows} filters={filters} />
     </div>
   )
 }

@@ -2,6 +2,9 @@
 
 import React from 'react'
 import { MathText } from '@/components/MathText'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 /**
  * Maths answer input: a plain text field with a symbol toolbar and
@@ -18,6 +21,7 @@ export function MathInput({
   onChange,
   placeholder,
   disabled,
+  helperText,
 }: {
   id: string
   label: string
@@ -25,6 +29,8 @@ export function MathInput({
   onChange: (value: string) => void
   placeholder?: string
   disabled?: boolean
+  /** Small guidance shown under the field, e.g. the unit rule for numeric answers. */
+  helperText?: string
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
 
@@ -45,36 +51,37 @@ export function MathInput({
   }
 
   return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
-      <input
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
         ref={inputRef}
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
         autoComplete="off"
-        className="mt-1 w-full max-w-md rounded-md bg-white px-3 py-2 ring-1 ring-slate-300 focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+        className="max-w-md"
         placeholder={placeholder}
       />
-      <div className="mt-2 flex flex-wrap gap-1" aria-label="Maths symbols">
+      {helperText && <p className="text-muted-foreground text-sm">{helperText}</p>}
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Maths symbols">
         {SYMBOLS.map((s) => (
-          <button
+          <Button
             key={s}
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => insert(s)}
             disabled={disabled}
             aria-label={`Insert ${s}`}
-            className="min-h-[44px] min-w-[44px] rounded-md bg-white px-2 py-1 text-base ring-1 ring-slate-300 hover:bg-slate-100 disabled:opacity-50"
+            className="min-h-11 min-w-11 text-base"
           >
             {s}
-          </button>
+          </Button>
         ))}
       </div>
       {value.trim() && (
-        <p className="mt-2 text-sm text-slate-600" aria-live="polite">
+        <p className="text-muted-foreground text-sm" aria-live="polite">
           Preview: <MathText text={`$${value}$`} />
         </p>
       )}

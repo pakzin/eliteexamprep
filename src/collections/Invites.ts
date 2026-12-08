@@ -20,6 +20,7 @@ export const Invites: CollectionConfig = {
       type: 'select',
       required: true,
       options: [
+        { label: 'Organization admin', value: 'orgAdmin' },
         { label: 'Teacher', value: 'teacher' },
         { label: 'Student', value: 'student' },
       ],
@@ -39,7 +40,7 @@ export const Invites: CollectionConfig = {
   ],
   hooks: {
     afterChange: [
-      async ({ doc, operation, req }: any) => {
+      async ({ doc, previousDoc, operation, req }: any) => {
         if (operation === 'create') {
           await writeAuditLog(req.payload, {
             actorId: req.user?.id ? String(req.user.id) : null,
@@ -52,6 +53,27 @@ export const Invites: CollectionConfig = {
             after: { email: doc.email, role: doc.role },
             ip: auditIp(req),
           })
+        } else if (operation === 'update' && previousDoc) {
+          // Token rotation = resend; acceptedAt set = acceptance.
+          const action =
+            !previousDoc.acceptedAt && doc.acceptedAt
+              ? 'invite.accepted'
+              : previousDoc.token !== doc.token
+                ? 'invite.resent'
+                : null
+          if (action) {
+            await writeAuditLog(req.payload, {
+              actorId: req.user?.id ? String(req.user.id) : null,
+              actorRole: req.user?.role ?? null,
+              organizationId: idOf(doc?.organization),
+              action,
+              targetType: 'invites',
+              targetId: String(doc.id),
+              before: { email: doc.email, role: doc.role },
+              after: { email: doc.email, role: doc.role, acceptedAt: doc.acceptedAt ?? null },
+              ip: auditIp(req),
+            })
+          }
         }
         return doc
       },

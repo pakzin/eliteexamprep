@@ -10,11 +10,22 @@ export const AUDIT_ACTIONS = [
   'grant.updated',
   'grant.deleted',
   'invite.sent',
+  'invite.resent',
+  'invite.accepted',
   'invite.revoked',
   'user.roleChanged',
   'user.deactivated',
+  'user.reactivated',
+  'user.deleted',
+  'class.created',
+  'class.updated',
   'class.deleted',
   'content.published',
+  'organization.created',
+  'organization.updated',
+  'organization.suspended',
+  'organization.reactivated',
+  'organization.deleted',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

@@ -24,7 +24,10 @@ export const Users: CollectionConfig = {
         `<p>Reset your password:</p><p><a href="${process.env.APP_URL ?? ''}/reset-password?token=${token}">Reset password</a></p>`,
     },
     maxLoginAttempts: 5,
-    lockTime: 10 * 60 * 1000,
+    // 15 minutes, matching the documented "login 5/15 min" preset
+    // (RATE_LIMITS.login) — Phase 5 aligned the lock to the docs;
+    // it was 10 minutes before, contradicting README + preset.
+    lockTime: 15 * 60 * 1000,
   },
   fields: [
     { name: 'name', type: 'text', required: true },
@@ -66,6 +69,19 @@ export const Users: CollectionConfig = {
       ],
     },
     { name: 'examDate', type: 'date', admin: { description: 'Student exam date, shown as a countdown on the dashboard.' } },
+    {
+      name: 'teacherNotes',
+      type: 'textarea',
+      admin: { description: 'Private notes for teachers/org admins about this student. Never shown to the student.' },
+      access: {
+        // Students must never read or write this field; teachers/orgAdmins
+        // are already scoped to their own org/classes by collection access.
+        read: ({ req }) =>
+          isSuperAdminReq(req) || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher',
+        update: ({ req }) =>
+          isSuperAdminReq(req) || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher',
+      },
+    },
   ],
   hooks: {
     afterChange: [
@@ -74,6 +90,7 @@ export const Users: CollectionConfig = {
         const actions: string[] = []
         if (previousDoc.role !== doc.role) actions.push('user.roleChanged')
         if (previousDoc.status !== 'suspended' && doc.status === 'suspended') actions.push('user.deactivated')
+        if (previousDoc.status === 'suspended' && doc.status !== 'suspended') actions.push('user.reactivated')
         for (const action of actions) {
           await writeAuditLog(req.payload, {
             actorId: req.user?.id ? String(req.user.id) : null,
@@ -87,6 +104,22 @@ export const Users: CollectionConfig = {
             ip: auditIp(req),
           })
         }
+        return doc
+      },
+    ],
+    afterDelete: [
+      async ({ doc, req }: any) => {
+        await writeAuditLog(req.payload, {
+          actorId: req.user?.id ? String(req.user.id) : null,
+          actorRole: req.user?.role ?? null,
+          organizationId: idOf(doc?.organization),
+          action: 'user.deleted',
+          targetType: 'users',
+          targetId: String(doc.id),
+          before: { email: doc.email, role: doc.role, status: doc.status },
+          after: null,
+          ip: auditIp(req),
+        })
         return doc
       },
     ],

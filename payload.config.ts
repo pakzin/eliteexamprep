@@ -33,6 +33,10 @@ export default buildConfig({
     // overview as the default landing page for super admins.
     avatar: { Component: '@/components/admin/AdminAvatar' },
     components: {
+      graphics: {
+        Icon: '@/components/admin/AdminIcon',
+        Logo: '@/components/admin/AdminLogo',
+      },
       views: {
         dashboard: {
           Component: '@/components/admin/OverviewView',
@@ -48,6 +52,14 @@ export default buildConfig({
         importQuestions: {
           Component: '@/components/admin/ImportQuestions',
           path: '/import',
+        },
+        createOrganization: {
+          Component: '@/components/admin/org-wizard-view',
+          path: '/create-organization',
+        },
+        contentPreview: {
+          Component: '@/components/admin/content-preview',
+          path: '/content-preview',
         },
       },
     },

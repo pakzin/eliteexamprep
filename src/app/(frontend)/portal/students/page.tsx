@@ -68,7 +68,7 @@ export default async function StudentsPage() {
         <h2 className="text-lg font-semibold">Students</h2>
         <ul className="mt-3 space-y-2">
           {students.map((s) => (
-            <li key={String(s.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200">
+            <li key={String(s.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
               <span className="text-sm">
                 <strong>{s.name}</strong> ({s.email}) · {s.status}
                 {s.examDate ? ` · exam ${formatDate(s.examDate)}` : ''}
@@ -76,7 +76,7 @@ export default async function StudentsPage() {
               {user.role === 'orgAdmin' && <StudentRowActions studentId={String(s.id)} status={s.status} />}
             </li>
           ))}
-          {students.length === 0 && <li className="text-sm text-slate-500">No students yet.</li>}
+          {students.length === 0 && <li className="text-muted-foreground text-sm">No students yet.</li>}
         </ul>
       </section>
 
@@ -84,14 +84,14 @@ export default async function StudentsPage() {
         <h2 className="text-lg font-semibold">Pending invites</h2>
         <ul className="mt-3 space-y-2">
           {invites.filter((i) => !i.acceptedAt).map((i) => (
-            <li key={String(i.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200">
+            <li key={String(i.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
               <span className="text-sm">
                 {i.email} · {i.role} · expires {formatDate(i.expiresAt)}
               </span>
               <ResendInviteButton inviteId={String(i.id)} />
             </li>
           ))}
-          {invites.filter((i) => !i.acceptedAt).length === 0 && <li className="text-sm text-slate-500">No pending invites.</li>}
+          {invites.filter((i) => !i.acceptedAt).length === 0 && <li className="text-muted-foreground text-sm">No pending invites.</li>}
         </ul>
       </section>
     </div>

@@ -2,6 +2,13 @@
 
 import React from 'react'
 import { MathText } from './MathText'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { Progress } from '@/components/ui/progress'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { ScoreRing } from '@/components/app/ScoreRing'
+import { cn } from '@/lib/utils'
 
 export interface RunnerQuestion {
   text: string
@@ -42,6 +49,12 @@ export function StudyQuizRunner({
 
   const answered = Object.keys(answers).length
   const question = questions[index]
+  // The graded result replaces the whole question UI; move focus to
+  // it (and announce it) instead of leaving focus on a removed button.
+  const resultRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (result) resultRef.current?.focus()
+  }, [result])
 
   async function submit() {
     if (answered !== questions.length) {
@@ -80,18 +93,30 @@ export function StudyQuizRunner({
   }
 
   if (result) {
+    const pct = result.total ? Math.round((result.score / result.total) * 100) : 0
     return (
-      <div>
-        <p className="text-lg font-semibold">
-          Score: {result.score} / {result.total} ({result.total ? Math.round((result.score / result.total) * 100) : 0}%)
-        </p>
-        <p className="mt-1 text-sm text-slate-500">Your score is saved in your progress.</p>
+      <div ref={resultRef} tabIndex={-1} aria-live="polite">
+        <div className="flex items-center gap-6">
+          <ScoreRing percentage={pct} label="Quiz score" />
+          <div>
+            <p className="text-base font-semibold tnum">
+              Score: {result.score} / {result.total}
+            </p>
+            <p className="text-muted-foreground mt-1 text-sm">Your score is saved in your progress.</p>
+          </div>
+        </div>
         <ol className="mt-4 space-y-3">
           {questions.map((q, i) => {
             const fb = result.feedback[i]
             const correct = fb ? answers[i] === fb.answerIndex : false
             return (
-              <li key={i} className={`rounded-lg p-4 ring-1 ${correct ? 'bg-emerald-50 ring-emerald-200' : 'bg-red-50 ring-red-200'}`}>
+              <li
+                key={i}
+                className={cn(
+                  'rounded-xl border p-4',
+                  correct ? 'border-success/40 bg-success/10' : 'border-destructive/40 bg-destructive/10',
+                )}
+              >
                 <p className="font-medium">
                   Question {i + 1} · {correct ? 'Correct' : 'Not quite'}
                 </p>
@@ -104,16 +129,16 @@ export function StudyQuizRunner({
                     <p className="mt-1 text-sm">
                       Correct answer · <MathText text={q.options[fb.answerIndex] ?? ''} />
                     </p>
-                    {fb.explanation && <MathText text={fb.explanation} className="mt-1 block text-sm text-slate-600" />}
+                    {fb.explanation && <MathText text={fb.explanation} className="text-muted-foreground mt-1 block text-sm" />}
                   </>
                 )}
               </li>
             )
           })}
         </ol>
-        <button type="button" onClick={reset} className="mt-4 rounded-md bg-white px-4 py-2 text-sm ring-1 ring-slate-300">
+        <Button type="button" variant="outline" onClick={reset} className="mt-4">
           Try again
-        </button>
+        </Button>
       </div>
     )
   }
@@ -124,34 +149,38 @@ export function StudyQuizRunner({
         <h3 className="font-semibold">Review answers</h3>
         <ol className="mt-3 space-y-2">
           {questions.map((q, i) => (
-            <li key={i} className="rounded-lg bg-white p-3 ring-1 ring-slate-200">
+            <li key={i} className="bg-card rounded-xl border p-3">
               <MathText text={q.text} className="block text-sm" />
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="text-muted-foreground mt-1 text-sm">
                 {answers[i] !== undefined ? <MathText text={q.options[answers[i]]} /> : 'Not answered'}
               </p>
-              <button type="button" onClick={() => { setIndex(i); setReviewing(false) }} className="mt-1 text-sm text-indigo-600 underline">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-1 h-auto px-0 underline"
+                onClick={() => {
+                  setIndex(i)
+                  setReviewing(false)
+                }}
+              >
                 Change
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
         {error && (
-          <p className="mt-3 text-sm text-red-600" role="alert">
+          <p className="text-destructive mt-3 text-sm" role="alert">
             {error}
           </p>
         )}
         <div className="mt-4 flex gap-3">
-          <button type="button" onClick={() => setReviewing(false)} className="rounded-md bg-white px-4 py-2 text-sm ring-1 ring-slate-300">
+          <Button type="button" variant="outline" onClick={() => setReviewing(false)}>
             Back to questions
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void submit()}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {busy ? 'Submitting…' : 'Submit answers'}
-          </button>
+          </Button>
+          <Button type="button" loading={busy} onClick={() => void submit()}>
+            Submit answers
+          </Button>
         </div>
       </div>
     )
@@ -159,46 +188,51 @@ export function StudyQuizRunner({
 
   return (
     <div>
-      <p className="text-sm text-slate-500">
+      <p className="text-muted-foreground text-sm tnum">
         Question {index + 1} of {questions.length} · {answered} of {questions.length} answered
       </p>
-      <div className="mt-3 rounded-lg bg-white p-4 ring-1 ring-slate-200">
-        <MathText text={question.text} />
-        {question.pages && question.pages.length > 0 && (
-          <p className="mt-1 text-xs text-slate-500">Source pages: {question.pages.join(', ')}</p>
-        )}
-        <div className="mt-3 space-y-2" role="radiogroup" aria-label={`Question ${index + 1} options`}>
-          {question.options.map((option, oi) => (
-            <label key={oi} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 ring-1 ring-slate-200 hover:bg-slate-50">
-              <input
-                type="radio"
-                name={`q-${index}`}
-                checked={answers[index] === oi}
-                onChange={() => setAnswers((a) => ({ ...a, [index]: oi }))}
-              />
-              <span className="font-medium text-slate-500">{String.fromCharCode(65 + oi)}</span>
-              <MathText text={option} />
-            </label>
-          ))}
-        </div>
-      </div>
+      <Progress value={Math.round((answered / questions.length) * 100)} className="mt-2" aria-label="Quiz progress" />
+      <Card className="mt-3">
+        <CardContent>
+          <MathText text={question.text} />
+          {question.pages && question.pages.length > 0 && (
+            <p className="text-muted-foreground mt-1 text-xs tnum">Source pages: {question.pages.join(', ')}</p>
+          )}
+          <RadioGroup
+            value={answers[index] !== undefined ? String(answers[index]) : ''}
+            onValueChange={(v) => setAnswers((a) => ({ ...a, [index]: Number(v) }))}
+            className="mt-3 space-y-2"
+            aria-label={`Question ${index + 1} options`}
+          >
+            {question.options.map((option, oi) => (
+              <Label
+                key={oi}
+                htmlFor={`quiz-q${index}-o${oi}`}
+                className={cn(
+                  'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-sm',
+                  answers[index] === oi && 'border-primary bg-primary/5',
+                )}
+              >
+                <RadioGroupItem id={`quiz-q${index}-o${oi}`} value={String(oi)} />
+                <span className="text-muted-foreground font-medium">{String.fromCharCode(65 + oi)}</span>
+                <MathText text={option} />
+              </Label>
+            ))}
+          </RadioGroup>
+        </CardContent>
+      </Card>
       <div className="mt-4 flex gap-3">
-        <button
-          type="button"
-          disabled={index === 0}
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          className="rounded-md bg-white px-4 py-2 text-sm ring-1 ring-slate-300 disabled:opacity-50"
-        >
+        <Button type="button" variant="outline" disabled={index === 0} onClick={() => setIndex((i) => Math.max(0, i - 1))}>
           Previous question
-        </button>
+        </Button>
         {index < questions.length - 1 ? (
-          <button type="button" onClick={() => setIndex((i) => i + 1)} className="rounded-md bg-white px-4 py-2 text-sm ring-1 ring-slate-300">
+          <Button type="button" variant="outline" onClick={() => setIndex((i) => i + 1)}>
             Next question
-          </button>
+          </Button>
         ) : (
-          <button type="button" onClick={() => setReviewing(true)} className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
+          <Button type="button" onClick={() => setReviewing(true)}>
             Review answers
-          </button>
+          </Button>
         )}
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { MathBlock } from '@/components/MathText'
+import { Button } from '@/components/ui/button'
 
 /**
  * AI hint / explain-mistake button. Rendered only when AI is
@@ -47,17 +48,17 @@ export function AiHintButton({
   return (
     <div>
       {!hint && (
-        <button type="button" onClick={ask} disabled={loading} className="min-h-[44px] rounded-md bg-white px-3 py-2 text-sm ring-1 ring-slate-300 hover:bg-slate-50 disabled:opacity-50">
-          {loading ? 'Thinking…' : type === 'hint' ? 'AI hint' : 'Explain my mistake'}
-        </button>
+        <Button type="button" variant="outline" onClick={ask} loading={loading}>
+          {type === 'hint' ? 'AI hint' : 'Explain my mistake'}
+        </Button>
       )}
       {error && (
-        <p className="mt-2 text-sm text-red-600" role="alert">
+        <p className="text-destructive mt-2 text-sm" role="alert">
           {error}
         </p>
       )}
       {hint && (
-        <div className="mt-2 rounded-md bg-white p-3 ring-1 ring-slate-200" aria-live="polite">
+        <div className="bg-card mt-2 rounded-xl border p-3" aria-live="polite">
           <p className="text-sm font-medium">AI hint</p>
           <MathBlock text={hint} className="mt-1 text-sm leading-relaxed" />
         </div>

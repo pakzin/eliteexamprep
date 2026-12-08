@@ -1,29 +1,37 @@
 'use client'
 
+import { zodResolver } from '@hookform/resolvers/zod'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
+import { useForm } from 'react-hook-form'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { loginSchema, type LoginInput } from '@/lib/validation'
 
 export function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [email, setEmail] = React.useState('')
-  const [password, setPassword] = React.useState('')
-  const [error, setError] = React.useState<string | null>(null)
-  const [busy, setBusy] = React.useState(false)
+  const [serverError, setServerError] = React.useState<string | null>(null)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema), mode: 'onBlur' })
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setBusy(true)
+  async function onSubmit(values: LoginInput) {
+    setServerError(null)
     try {
       const res = await fetch('/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(values),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data?.errors?.[0]?.message ?? 'Sign-in failed. Check your email and password.')
+        setServerError(data?.errors?.[0]?.message ?? 'Sign-in failed. Check your email and password.')
         return
       }
       const role = data?.user?.role as string | undefined
@@ -37,28 +45,56 @@ export function LoginForm() {
       else router.push('/portal')
       router.refresh()
     } catch {
-      setError('Could not reach the server.')
-    } finally {
-      setBusy(false)
+      setServerError('Could not reach the server.')
     }
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div>
-        <label htmlFor="email" className="block text-sm font-medium">Email</label>
-        <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
+          type="email"
+          autoComplete="email"
+          aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? 'email-error' : undefined}
+          {...register('email')}
+        />
+        {errors.email && (
+          <p id="email-error" className="text-destructive text-sm" role="alert">
+            {errors.email.message}
+          </p>
+        )}
       </div>
-      <div>
-        <label htmlFor="password" className="block text-sm font-medium">Password</label>
-        <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          aria-invalid={!!errors.password}
+          aria-describedby={errors.password ? 'password-error' : undefined}
+          {...register('password')}
+        />
+        {errors.password && (
+          <p id="password-error" className="text-destructive text-sm" role="alert">
+            {errors.password.message}
+          </p>
+        )}
       </div>
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      <button type="submit" disabled={busy} className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:opacity-50">
-        {busy ? 'Signing in…' : 'Sign in'}
-      </button>
-      <p className="text-sm text-slate-500">
-        <a className="text-indigo-600 underline" href="/forgot-password">Forgot your password?</a>
+      {serverError && (
+        <p className="text-destructive text-sm" role="alert">
+          {serverError}
+        </p>
+      )}
+      <Button type="submit" loading={isSubmitting} className="w-full">
+        Sign in
+      </Button>
+      <p className="text-muted-foreground text-sm">
+        <Link className="text-primary underline" href="/forgot-password">
+          Forgot your password?
+        </Link>
       </p>
     </form>
   )

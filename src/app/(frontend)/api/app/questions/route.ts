@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { canStudentReadQuestion, idOf, publicQuestionView } from '@/lib/access-rules'
+import { idOf, publicQuestionView } from '@/lib/access-rules'
 import { getSessionUser } from '@/lib/auth'
 import { getAccessibleTopicIds, getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
@@ -33,10 +33,20 @@ export async function GET(request: NextRequest) {
     const topicIds = await getAccessibleTopicIds(payload, grants)
     if (topicIds.length === 0) return NextResponse.json({ docs: [], totalDocs: 0, page: filters.page, totalPages: 0 })
     where.topic = { in: topicIds }
-    // Defence in depth: the pure rule must agree for every row returned.
-    void canStudentReadQuestion
+    // A topic filter must stay inside the grant scope: accepting an
+    // arbitrary topic id here used to replace the grant-scoped
+    // `in` clause wholesale (Phase 5). An ungranted topic yields
+    // no rows instead of leaking that topic's questions.
+    if (filters.topic) {
+      if (!topicIds.includes(filters.topic)) {
+        return NextResponse.json({ docs: [], totalDocs: 0, page: filters.page, totalPages: 0 })
+      }
+      where.topic = { equals: filters.topic }
+    }
   }
-  if (filters.topic) where.topic = { equals: filters.topic }
+  // Staff (non-student) reads are not grant-scoped here; their topic
+  // filter applies directly, as before.
+  if (user.role !== 'student' && filters.topic) where.topic = { equals: filters.topic }
   if (filters.difficulty) where.difficulty = { equals: filters.difficulty }
   if (filters.year) where.year = { equals: filters.year }
   if (filters.board) where.board = { equals: filters.board }

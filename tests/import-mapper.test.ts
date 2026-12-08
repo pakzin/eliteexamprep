@@ -82,6 +82,24 @@ describe('validation', () => {
     expect(rows[0]).toEqual({ name: 'Sara', email: 'sara@example.com', className: 'Year 11' })
     expect(errors).toHaveLength(1)
   })
+
+  it('keeps a quoted name with a comma as one field', () => {
+    const { rows, errors } = parseCsvInvites('"Doe, Jane",jane@example.com,Year 11\n')
+    expect(errors).toHaveLength(0)
+    expect(rows).toEqual([{ name: 'Doe, Jane', email: 'jane@example.com', className: 'Year 11' }])
+  })
+
+  it('reports physical line numbers, counting the header as line 1', () => {
+    const { errors } = parseCsvInvites('name,email,class\nGood,good@example.com,Year 11\nBad,not-an-email,Year 11\n')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].line).toBe(3)
+  })
+
+  it('reports physical line numbers when a blank line precedes the bad row', () => {
+    const { errors } = parseCsvInvites('name,email,class\n\nBad,not-an-email,Year 11\n')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].line).toBe(3)
+  })
 })
 
   it('maps MCQ options to optionId (not id) so two MCQs can share option letters', () => {

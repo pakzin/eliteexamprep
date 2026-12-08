@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSessionUser } from '@/lib/auth'
 import { getPayloadClient } from '@/lib/payload'
@@ -6,6 +5,7 @@ import { idOf } from '@/lib/access-rules'
 import { aiEnabled } from '@/lib/ai-gateway'
 import { publicSessionQuestion } from '@/lib/sessions'
 import { SessionRunner } from '@/components/SessionRunner'
+import { PageHeader } from '@/components/app/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,14 +35,15 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="max-w-2xl">
-      <Link href="/app/practice/new" className="text-sm text-indigo-600 underline">
-        ← New session
-      </Link>
-      <h1 className="mt-3 text-2xl font-bold">
-        {modeLabel(session.mode)} session
-        {typeof session.subject === 'object' && session.subject?.name ? ` · ${session.subject.name}` : ''}
-      </h1>
-      <div className="mt-4">
+      <PageHeader
+        title={`${modeLabel(session.mode)} session${typeof session.subject === 'object' && session.subject?.name ? ` · ${session.subject.name}` : ''}`}
+        breadcrumbs={[
+          { label: 'Today', href: '/app' },
+          { label: 'Practice', href: '/app/practice/new' },
+          { label: `${modeLabel(session.mode)} session` },
+        ]}
+      />
+      <div>
         <SessionRunner
           sessionId={String(session.id)}
           mode={session.mode}

@@ -319,3 +319,1654 @@ JSON field. Schema changes were applied with `printf 'y\n' | npm run migrate`
 - The smoke script creates a throwaway "Smoke Tester" student on each run; the
   demo data accumulates one per run. Re-seeding a fresh database clears it.
 - CSV invite upload was not exercised with a real file in this cycle.
+
+## Six-phase upgrade (2026-12-07) — Phase 1 DONE, stopped at a clean boundary
+
+Date: 2026-12-07. Brief: six phases in order (1 design system/app shell,
+2 student loop, 3 teacher loop, 4 org/super admin, 5 hardening, 6 landing),
+each finished, tested and honestly logged before the next; stack unchanged;
+extend, never rewrite marking/mastery/learning-record/grants logic; a new
+Payload migration for every schema change (none was needed in Phase 1).
+Environment: this VM had no PostgreSQL and the sandbox `.env` points at Neon
+(network-blocked from the sandbox, never circumvented). Local PostgreSQL 16
+was reinstalled, cluster started, role/database `elite`/`elite_exam_prep`
+created, all 4 migrations applied, seed re-run. All commands used the env
+override `DATABASE_URI=postgresql://elite:elite@localhost:5432/elite_exam_prep`
+(the sandbox `.env` was never edited and no secret value was printed).
+Baseline before any code change: `tsc` clean, 109/109 Vitest (14 files),
+production build passes. The sandbox `.env` has no `SUPERADMIN_EMAIL` /
+`SUPERADMIN_PASSWORD` (they are documented in `.env.example`), so the seed
+skipped the super-admin bootstrap; the account was created for verification
+with `scripts/bootstrap-super-admin.ts` using the documented demo
+credentials passed only as direct tool input, never printed or stored.
+
+### Phase 1 — Design system + app shell: BUILT and TESTED
+
+Built:
+- Dependencies (only the allowed ones): lucide-react, sonner, recharts,
+  react-hook-form + @hookform/resolvers, clsx, tailwind-merge,
+  class-variance-authority, tw-animate-css, @radix-ui primitives
+  (slot/dialog/alert-dialog/dropdown-menu/select/checkbox/radio-group/
+  switch/tabs/tooltip/avatar/separator/progress/label/popover), cmdk.
+- `src/app/globals.css` rewritten: Tailwind 4 CSS-first tokens, indigo 600
+  primary, slate neutrals, emerald/amber/rose, `--radius: 0.5rem`, Inter via
+  `next/font/google`, tabular numerals (`.tnum`), `:focus-visible` ring,
+  KaTeX sizing. `reactCompiler: false` was already top-level in
+  `next.config.mjs` (done in the earlier cycle) — verified, no change.
+- `src/components/ui/` primitives: button (incl. loading spinner), input,
+  textarea, label, card, badge (incl. success/warning), skeleton, progress,
+  separator, avatar (+ `initialsOf`), table, dialog, alert-dialog, sheet,
+  dropdown-menu, select, checkbox, radio-group, switch, tabs, tooltip,
+  breadcrumb, popover, command (cmdk), combobox, sonner (`Toaster`).
+- `src/components/app/`: `AppShell` (collapsible desktop sidebar persisted
+  in localStorage, sticky top bar, Cmd/Ctrl+K palette via CommandDialog,
+  notifications bell with count badge, theme toggle, user menu with initials
+  avatar, bottom tab bar for students below 768px, menu Sheet for portal on
+  mobile, 1200px content width), `PageHeader`, `StatCard`, `States`
+  (EmptyState/ErrorState/InlineError/FormErrorSummary), `MasteryBadge`
+  (colour AND text, always), `ScoreRing`, `TopicTile`, `DataTable`
+  (search/sort/filter/pagination/CSV export).
+- Theme: `ThemeProvider` + boot script (localStorage `eep-theme`, respects
+  system preference), `ThemeToggle`, `suppressHydrationWarning`; `<Toaster />`
+  in the frontend layout.
+- Dates: `src/lib/format-date.ts` now defaults to Asia/Karachi with an
+  optional per-user timezone parameter (was UTC); tests updated for the
+  12:13 UTC = 17:13 Karachi case. Sweep: no `toLocaleDateString` /
+  `toLocaleString` / `toLocaleTimeString` remains in `src/` or `scripts/`
+  outside `format-date.ts`.
+- Both layouts rewritten onto AppShell (`(frontend)/app` student nav +
+  bottom nav + due-review/assignment notifications + grant-scoped topic
+  palette; `(frontend)/portal` nav + pending-invite/expiring-grant
+  notifications + student/topic/class palette). Grant-blocked card kept.
+  `MobileNav.tsx` and `SignOutButton.tsx` deleted (no remaining references).
+- States: `loading.tsx` (skeletons) + `error.tsx` under both `app/` and
+  `portal/`; `(frontend)/not-found.tsx` (404) and `forbidden.tsx` (403).
+- Forms migrated to react-hook-form + zodResolver with schemas in
+  `src/lib/validation.ts` (extended: `loginSchema`, `setPasswordSchema`):
+  LoginForm, StartSessionButton, BookmarkButton, PracticeNewForm (Select /
+  Checkbox / RadioGroup; `practice/new` accepts `topics=` as well as legacy
+  `topic=`), InviteForms (Select with `__none` = "No class assigned";
+  CsvInviteForm restyled), ClassForm, ProfileForm, StudentActions
+  (AlertDialog confirms + toasts), ForgotPasswordForm (same success message
+  always — no enumeration), AcceptInviteForm, ResetPasswordClient,
+  AssignmentForm, StudyCompleteButton, AiHintButton, SessionRunner
+  (Progress/Badge/RadioGroup, Exit session button, keyboard: keys 1–4 select
+  MCQ options, Enter submits/advances, typing untouched; MCQ labels show
+  1–4), PracticeForm, StudyQuizRunner, MathInput, VerifyEmailClient.
+- README.md updated (design-system section, tech-stack line). No new env
+  vars in Phase 1, so `.env.example` / `DEPLOY.md` needed no change.
+
+Bugs found by verification and fixed in Phase 1 (all in this run):
+- **Radix Slot crash on every page (major).** `not-found.tsx` /
+  `forbidden.tsx` used `<Button asChild><Link>`; Next renders those
+  templates into every page's flight payload and Radix Slot throws there
+  during SSR, poisoning the stream (server log: one Slot error per document
+  request; the session page showed the browser "couldn't load" page).
+  Fixed: plain `<Link>` + `buttonVariants()` classes in both templates,
+  with a comment explaining why. Same pattern removed from SessionRunner
+  (4 sites: expired/finished/Exit/summary links — the Exit link threw the
+  same error during the session page's SSR), `States.tsx`, and both
+  `error.tsx` files. After the fix the server log shows ZERO Slot errors
+  for `/`, `/login`, `/app` and the session page. (TopicTile's and
+  AppShell's asChild usages render clean and were left alone.)
+- **Portal layout QueryError (major).** The new portal layout queried
+  invites with `{ status: { equals: 'pending' } }`; invites have no `status`
+  field, so every portal page 400'd. Fixed: fetch invites and filter
+  unaccepted + unexpired in JS.
+- **AcceptInviteForm / ResetPasswordClient regressions (major).** The
+  Phase 1 rewrites added a required confirm-password field that the
+  original flows never had; the e2e accept flow failed validation
+  ("Confirm your password."). Both reverted to the original single-password
+  fields. (`setPasswordSchema` stays exported in `validation.ts`, unused,
+  for a future flow that needs confirmation.)
+- **E2E selectors.** The journeys selected native checkbox/radio inputs;
+  Phase 1 uses Radix role-based controls. `journeys.spec.ts` and
+  `helpers.ts` now select by role (`checkbox`/`radio`/`radiogroup`), which
+  is how users interact with the controls.
+- **Missing super admin in the fresh database.** See environment note
+  above; fixed for verification via the bootstrap script, not by editing
+  `.env`.
+
+How tested (all run live against local PostgreSQL 16):
+- `npm run typecheck`: clean.
+- `npm test`: 109/109 Vitest, 14 files (unchanged count — Phase 1 added no
+  new pure-function modules; the format-date timezone change is covered by
+  the updated `tests/format-date.test.ts`).
+- `npm run build`: passes (production build, 25/25 static pages).
+- `npm run test:e2e` (`e2e/journeys.spec.ts`, dev server on
+  http://localhost:3000): 4/4 pass — invite→accept→5-question session→
+  summary; teacher heatmap + CSV export; student blocked from /portal and
+  /admin + cross-org API scoping; superAdmin grant creation visible in the
+  portal. (Run against the dev server: journey (a) needs the dev-only
+  accept link, which the production build suppresses.)
+- Screenshot + interaction spec (temporary, deleted after the run):
+  landing/login/Today/Cmd+K/dark-mode/practice-new/session/portal at
+  1440px, Today + session at 375px — 2/2 passed, no horizontal overflow at
+  375px, bottom tab bar visible, theme toggle adds `html.dark`.
+  Keyboard-only check: Tab to the session answer input, type, Enter —
+  feedback appears. Screenshots reviewed: shell, palette, heatmap and
+  forms render correctly. Two review notes: (1) dark-mode cards on the
+  OLD Today page stay white with light text — that page still uses
+  hardcoded `bg-white` markup; it is rebuilt in Phase 2 (tokens
+  themselves are correct; new-primitive pages go dark properly).
+  (2) A black "N" badge overlapping the sidebar Collapse button in
+  screenshots is the Next.js dev-tools badge (dev server only), not app UI.
+  Reference screenshots were copied out of the repo to
+  `~/workspace/elite-exam-prep-phase1-shots/` before the temp files were
+  deleted; they are stale after Phase 2 and must be retaken for Phase 6.
+- `npm run verify:services`: Database PASS (local Postgres); Cloudinary
+  SKIPPED, Brevo SKIPPED (not configured).
+- Server-log check: zero `Slot failed` errors and zero QueryErrors on the
+  final build for `/`, `/login`, `/app`, `/portal/students`, and the
+  session page.
+
+NOT done / untested in Phase 1:
+- Empty/error/loading states exist as components and route files, but not
+  every surface uses `EmptyState` yet (Phase 2–4 pages adopt them as they
+  are rebuilt); the `error.tsx` boundaries were not triggered live.
+- Toasts are wired (sonner) but no journey asserts a toast; only the
+  invite/accept/session flows were clicked through live.
+- `/portal/settings` does not exist yet (profile link in the portal shell
+  points at it) — Phase 4 work. The portal palette links to
+  `/portal/classes/[id]` and `/portal/students/[id]`, which also do not
+  exist yet — Phase 3/4 work. Clicking them 404s (the 404 page itself
+  renders correctly).
+- The 60-student heatmap usability, digest route invocation, Sentry, and
+  the admin importer click-through remain as recorded in the previous
+  cycle — untouched by Phase 1.
+- External services: only local PostgreSQL was exercised. Neon,
+  Cloudinary, Brevo, Sentry and the AI provider are code-only in this run
+  (no credentials; Neon remains network-blocked from the sandbox).
+
+### Where the next run continues (Phases 3–6 NOT started; Phase 2 DONE — see the Phase 2 section below)
+
+Stop point: end of Phase 1, everything building and green (typecheck
+clean, 109/109 Vitest, 4/4 e2e, production build passes). Next run starts
+at Phase 2 with this environment already restored (PostgreSQL 16 running,
+migrations applied, seed loaded, super admin bootstrapped; if the VM was
+replaced, reinstall PostgreSQL 16, recreate role/database `elite`, run
+`printf 'y\n' | npm run migrate` + `npm run seed` with the
+`DATABASE_URI=postgresql://elite:elite@localhost:5432/elite_exam_prep`
+override, and re-run `scripts/bootstrap-super-admin.ts` — the sandbox
+`.env` still has no `SUPERADMIN_*` vars; never edit `.env`).
+- Phase 2: rebuild `/app` as the Today screen on the new components
+  (hero continue/recommendation card, 3 StatCards incl. streak — streak
+  logic may be new in `src/lib`, reviews-due + assigned counts, TopicTile
+  mastery grid, last 5 sessions); verify session setup/summary/mistakes/
+  library restyling; confirm `topics` param + resume flows live. Backend
+  (practiceSessions, session-builder, review-schedule, mistake log)
+  already exists — do not rebuild it.
+- Phase 3: `/portal` Needs-attention home; `/portal/classes/[id]` (Tabs:
+  Heatmap/Students/Assignments, cell Sheet, "assign this topic");
+  `/portal/students/[id]` (mastery, Recharts mastery-over-time, sessions,
+  mistakes, assignments, teacher notes — notes may need a new field +
+  migration); `/portal/progress` on DataTable; digest route invocation
+  with a test CRON_SECRET locally.
+- Phase 4: onboarding checklist; CSV invite wizard at
+  `/portal/students/invite`; `/portal/invites`; `/portal/settings` seats
+  panel; super-admin org-creation wizard + content status workflow
+  (draft → in review → published + "Preview as student" — may need a
+  schema change + migration); account flows incl. expired-session
+  return-to-page.
+- Phase 5: hardening (rate-limit login wiring decision — currently Payload
+  `maxLoginAttempts` only; access-rule tests for any new collections;
+  mobile 375px journey (a); keyboard-only + WCAG checks; performance
+  sanity; `verify:services`).
+- Phase 6: landing rebuild with REAL screenshots taken from the running
+  app (retake — the Phase 1 shots are stale), FAQ, footer, favicon/OG,
+  per-route titles.
+- Seed + docs: verify ≥10 original questions per seeded topic across all
+  answer types/difficulties (85 seeded in the previous cycle — recount);
+  demo activity already seeded (Sara active session, due reviews, 2
+  assignments incl. 1 overdue, Liam at-risk, audit entries). Update
+  README/`.env.example`/`DEPLOY.md` for every change; final honest log
+  sections per phase + the 5-minute supervisor demo script.
+- Still pending on the user's side (NOT sandbox work): set the Vercel env
+  vars + `APP_URL`, redeploy, run migrate + seed from their own machine
+  against Neon (live site reaches Neon but tables do not exist yet — see
+  the live-deployment note in memory). Do not claim the live site works.
+
+## Six-phase upgrade (2026-12-07) — Phase 2 DONE, stopped at a clean boundary
+
+Phase 2 scope: the student loop only. The `/app` surfaces were rebuilt on
+the Phase 1 components (AppShell, PageHeader, StatCard, TopicTile, Card,
+Badge, EmptyState, ScoreRing, buttonVariants). The backend was NOT
+rebuilt: practiceSessions/reviewItems, the session-builder, review
+schedule, marking, mastery and learning-record logic already existed from
+the earlier extension iteration and were verified with tests instead. No
+schema change was needed, so no new migration was created. No new
+dependencies. README/`.env.example`/`DEPLOY.md` needed no changes (no new
+env vars, no new routes to document).
+
+### What was built
+
+1. **Today screen** (`/app`): "Welcome back" PageHeader with an exam
+   countdown; a continue-session / recommended-topic hero (or a
+   first-step hero when neither exists); three StatCards — reviews due,
+   teacher-assigned (nearest due date), and a day streak; an "Assigned to
+   you" section (start assignment / open study item, status badges); the
+   topic mastery grid on TopicTile with "Answer N more to unlock mastery"
+   wording and a Start action; the last five sessions with Resume / See
+   summary. All hardcoded `bg-white` cards from the old Today page are
+   gone, so dark mode is correct.
+2. **Streak logic** (new, `src/lib/streak.ts`): consecutive calendar days
+   in Asia/Karachi by default, fed by attempts + quizAttempts +
+   completions timestamps. A streak is alive through yesterday if today
+   is empty; future dates are ignored. 9 Vitest tests.
+3. **Practice setup** (`/app/practice/new`): topic multi-select pre-filled
+   from the recommendation (`?topics=`) and from the `?recommendation`
+   parameter; length 5/10/20 defaulting to 10; Practice/Timed/Review mode
+   radios (Review mode was previously reachable only from per-subject
+   buttons — it now has a radio, and in Review mode all subject topics
+   are selected with the server filtering to due reviews). The
+   shortfall message returned by the sessions create route (too few
+   questions) is now surfaced as a toast instead of being ignored.
+   Session-builder rules were verified, not rebuilt: live-grant subjects
+   only, low/unknown-mastery weighting, skip recently-correct questions,
+   ~40/40/20 difficulty mix (existing tests cover these).
+4. **Question screen** (SessionRunner + standalone PracticeForm):
+   progress bar + "Question N of M", timed countdown with 30s-grace
+   wording, exit/resume, KaTeX stem, diagram ABOVE the answer area via
+   `next/image` (`QuestionDiagram`, Cloudinary URLs allow-listed,
+   local `/api/media/...` URLs served relatively — see the bug fix
+   below), marks badge, difficulty chip, MCQ cards with keys 1–4 and
+   Enter, numeric unit hint text, algebraic live KaTeX preview + symbol
+   toolbar (pre-existing MathInput, now with an optional helper-text
+   prop), hints revealed one at a time and LOGGED (`hintsUsed` on the
+   stored session answer: `answerSessionSchema` + answer route; sessions
+   only — the standalone practice form has no hints field, so nothing is
+   logged there), inline feedback, worked solution, Next button.
+   Keyboard-only sessions work: digits select MCQ options, Enter submits
+   and advances (verified live).
+5. **Timed mode**: limit = total marks × 1.2 minutes, hints disabled in
+   the UI and stripped from the session payload the browser receives
+   (verified by test), server rejects answers after start + limit + 30s
+   grace (`isSessionExpired`) and auto-completes the session with
+   unanswered questions scoring zero (verified by a new e2e journey that
+   backdates `startedAt` via the superAdmin REST API and asserts
+   `{expired: true}` plus completed status).
+6. **Summary screen**: ScoreRing, time taken, accuracy by topic, mastery
+   before → after with arrows and MasteryBadge, wrong-answer review
+   cards, "Practise weakest topic" and "Back to Today" actions, and a
+   reduced-motion-safe entrance (`motion-safe:` animation only).
+7. **Mistakes + spaced review** (`/app/mistakes`): rebuilt on PageHeader /
+   Card / Badge / EmptyState; subject/topic filters, show-resolved toggle,
+   worked solution, "Try again" links, resolved-after-two-correct logic
+   from the existing `computeMistakes` (verified, not rebuilt). The
+   review schedule itself (1/3/7/21 days) was verified by existing tests.
+8. **Library browse** (`/app/library`): text search (`q` param, Payload
+   `contains` on question text), board/topic/year/difficulty filters,
+   completed ticks (answered correctly at least once), bookmarks, and
+   "Practise this topic" links — all on Cards with an EmptyState.
+   `/app/study` and `/app/bookmarks` were restyled on the new components
+   with existing logic kept (study keeps quiz best/latest scores;
+   bookmarks gains the BookmarkButton so entries can be unbookmarked
+   in place). The session page header uses PageHeader with breadcrumbs.
+9. **Decisions logged**: (a) no `unit` field was added to questions — the
+   numeric "unit hint" is static guidance text, because adding a field
+   plus a migration for it was judged disproportionate; (b) hint-use
+   logging covers sessions only (see item 4); (c) streak is a new pure
+   module because no streak logic existed anywhere.
+
+### Bugs found and fixed during Phase 2
+
+1. **Radix Slot SSR crash in TopicTile** (real bug, pre-existing in
+   Phase 1): rendering `/app` threw "Slot failed to slot onto its
+   children" three times per server render (pages still rendered via
+   client recovery, but the flight payload carried the error). Bisected
+   by temporarily removing the tile grid (0 errors), then fixed by
+   replacing `<Button asChild>` + `<Link>` with a plain `<Link>` +
+   `buttonVariants()` — the same pattern Phase 1 used for templates.
+   Verified: 0 Slot errors in the dev-server log across the full final
+   e2e run, and the tile links still navigate to the pre-filled setup
+   form (checked live).
+2. **next/image rejected absolute localhost media URLs** (real bug,
+   found by the temporary diagram fixture): Payload local storage
+   returns `http://localhost:3000/api/media/file/...`, which next/image
+   rejects as an unconfigured host, so any question with a diagram
+   crashed the question page into its error boundary. Fixed in
+   `normalizeQuestionImages`/`toRelativeMediaUrl` (`src/lib/sessions.ts`):
+   absolute same-app `/api/media/...` URLs become relative paths;
+   Cloudinary and other remote URLs pass through untouched. Regression
+   tests added (2 new cases). The diagram fixture (temporary media row
+   + question, created through the real REST upload path) verified the
+   diagram renders above the answer area with its alt text; both fixture
+   rows were deleted afterwards (question GET returns 404).
+3. **Stray empty `<StatCard title="" … />`** left in the rewritten
+   summary page during drafting — removed before verification, with its
+   now-unused import.
+
+### How it was tested (exact counts, all run)
+
+- `npm run typecheck`: clean (tsc --noEmit, no errors).
+- `npm test`: 125/125 Vitest tests across 16 files (109 pre-existing +
+  9 new streak tests + 5 pre-existing sessions tests + 2 new
+  sessions/URL-normalisation tests). All pre-existing tests pass.
+- `npm run build`: production build passes.
+- `npm run test:e2e`: 6/6 Playwright journeys pass on
+  `http://localhost:3000` (headless Chromium shell) against the seeded
+  local database, with a clean dev-server log (0 Slot errors, 0
+  QueryErrors). Journeys 1–4 are the pre-existing ones; journey 5 is
+  new (timed-mode hints-hidden + server expiry, see item 5 above);
+  journey 6 is new (mistakes "Try again" as Sara, whose seeded attempts
+  include wrong answers). Test students created by the runs were
+  suspended afterwards (6 `e2e-student-*` accounts suspended; Demo
+  Institute seats free).
+- Temporary interaction checks (specs deleted after running, screenshots
+  kept at `~/workspace/elite-exam-prep-phase2-shots/`): 375px Today and
+  question screens — no horizontal overflow, bottom tab bar visible;
+  keyboard-only session (keys 1–4, Enter submit/advance) — passes;
+  dark mode — zero `bg-white` elements on Today, mistakes and library;
+  mistakes "Show resolved" checkbox submits through the GET form
+  (Radix Checkbox bubble input works); diagram fixture — renders above
+  the answer area with correct alt text. 5/5 checks passed (two needed
+  assertion fixes in the throwaway specs themselves: the Today heading
+  is "Welcome back, Sara", not "Today"; the feedback locator had to be
+  the feedback text, not `[aria-live]`).
+- `npm run verify:services`: Database PASS (local PostgreSQL),
+  Cloudinary SKIPPED, Brevo SKIPPED (both unconfigured).
+- Services exercised: local PostgreSQL 16 only. Neon, Cloudinary,
+  Brevo, Sentry and the AI provider are code-only in this run (no
+  credentials; Neon remains network-blocked from the sandbox).
+
+### Files changed (Phase 2 only)
+
+- New: `src/lib/streak.ts`, `src/components/QuestionDiagram.tsx`,
+  `tests/streak.test.ts`, `tests/sessions.test.ts`.
+- Modified: `src/lib/sessions.ts` (image normalisation incl.
+  `toRelativeMediaUrl`, `SessionAnswer.hintsUsed`),
+  `src/lib/validation.ts` (`hintsUsed` in `answerSessionSchema`),
+  `src/components/SessionRunner.tsx`, `src/components/PracticeForm.tsx`,
+  `src/components/MathInput.tsx` (`helperText` prop),
+  `src/components/PracticeNewForm.tsx` (Review mode, shortfall toast),
+  `src/components/app/TopicTile.tsx` (`unlockText`, Slot fix),
+  `src/app/(frontend)/app/page.tsx` (Today rewrite),
+  `src/app/(frontend)/app/practice/new/page.tsx`,
+  `src/app/(frontend)/app/practice/[id]/page.tsx`,
+  `src/app/(frontend)/app/practice/session/[id]/page.tsx`,
+  `src/app/(frontend)/app/practice/session/[id]/summary/page.tsx`,
+  `src/app/(frontend)/app/mistakes/page.tsx`,
+  `src/app/(frontend)/app/library/page.tsx`,
+  `src/app/(frontend)/app/study/page.tsx`,
+  `src/app/(frontend)/app/bookmarks/page.tsx`,
+  `src/app/(frontend)/api/app/sessions/answer/route.ts` (store
+  `hintsUsed`), `e2e/journeys.spec.ts` (2 new journeys).
+- No migration. No README/`.env.example`/`DEPLOY.md` change.
+
+### Demo logins (unchanged from Phase 1)
+
+- Student: `sara@demo-institute.example` / `Demo1234!` (2 wrong of 4
+  seeded attempts, 1 due review, active session, 2 assignments).
+- Teacher: `teacher@demo-institute.example` / `Demo1234!`.
+- Org admin: `manager@demo-institute.example` / `Demo1234!`.
+- Super admin (local only): `admin@local.test` / `Admin1234!`.
+
+### 5-minute click-through (supervisor demo)
+
+1. Sign in as Sara → Today: hero offers "Resume session"; StatCards show
+   1 review due, 2 assigned, 2-day streak; mastery grid says "Answer 2
+   more to unlock mastery".
+2. Click a topic tile's "Start practising" → setup form is pre-filled
+   with that topic; pick Timed, 5 questions, Start practice.
+3. Answer the first question (keys 1–4 for MCQ, Enter to submit) →
+   inline feedback + worked solution → Next through to the summary:
+   ScoreRing, mastery before → after.
+4. Go to Mistake log → filter, open a worked solution, "Try again".
+5. Switch to dark mode (moon icon, top right) → no white cards;
+   shrink to 375px → no horizontal overflow, bottom tab bar visible.
+
+### NOT done / untested in Phase 2
+
+- The 60-student heatmap load check, digest route invocation, Sentry,
+  and admin importer click-through remain untested, as recorded in the
+  previous cycle — Phase 3/5 work, untouched here.
+- EmptyState/error/toast coverage is still incomplete elsewhere in
+  `/app` (e.g. the standalone practice page has no dedicated empty
+  state for an ungranted question beyond the 404).
+- The diagram check used a temporary fixture that was deleted; there
+  are still 0 questions with images in the seed, so diagrams only
+  appear once real media is uploaded (needs Cloudinary for production).
+- `/portal/settings`, `/portal/classes/[id]`, `/portal/students/[id]`
+  still do not exist (404s render correctly) — Phase 3/4 work.
+- The bottom tab bar's position in the full-page 375px screenshot
+  looks mid-page; that is a full-page-capture stitching artifact of a
+  fixed-position element, not a layout bug (the in-viewport check
+  passed and no overflow was measured).
+
+### Where the next run continues (Phase 3)
+
+Stop point: end of Phase 2, everything building and green (typecheck
+clean, 125/125 Vitest, 6/6 e2e, production build passes, clean
+dev-server log). Environment already restored (PostgreSQL 16 running,
+migrations applied, seed loaded, super admin bootstrapped; if the VM
+was replaced, reinstall PostgreSQL 16, recreate role/database `elite`,
+run `printf 'y\n' | npm run migrate` + `npm run seed` with the
+`DATABASE_URI=postgresql://elite:elite@localhost:5432/elite_exam_prep`
+override, and re-run `scripts/bootstrap-super-admin.ts` — the sandbox
+`.env` still has no `SUPERADMIN_*` vars; never edit `.env`). Phase 3
+per the Phase 1 plan: `/portal` Needs-attention home;
+`/portal/classes/[id]` (Tabs: Heatmap/Students/Assignments, cell Sheet,
+"assign this topic"); `/portal/students/[id]` (mastery, Recharts
+mastery-over-time, sessions, mistakes, assignments, teacher notes —
+notes may need a new field + migration); `/portal/progress` on
+DataTable; digest route invocation with a test CRON_SECRET locally.
+Still pending on the user's side (NOT sandbox work): Vercel env vars +
+`APP_URL`, redeploy, migrate + seed from their own machine against
+Neon (live site reaches Neon but tables do not exist yet). Do not claim
+the live site works.
+
+## Six-phase upgrade (2026-12-07) — Phase 3 DONE, stopped at a clean boundary
+
+Phase 3 scope: the teacher loop only, run in PARALLEL with quality
+gates: three worker streams (A: portal home + progress; B: class page
++ student profile; C: assignments UX + digest + portal polish) under
+one coordinator, with tight file ownership per stream. Shared files
+(`src/lib/*`, validation, migrations, e2e, UI primitives, AppShell)
+were coordinator-only; workers reported shared-change proposals
+instead of editing them. The backend was NOT rebuilt: assignments,
+at-risk flags, heatmap data (`loadPortalReport`), and the
+weekly-digest route already existed from the earlier extension
+iteration and were verified instead. One coordinator-only schema
+change: a `teacherNotes` textarea on the users collection (field
+access: superAdmin/orgAdmin/teacher only, never students), via
+exactly one new migration `20261207_214245` created with
+`npm run migrate:create` and applied locally; no existing migration
+edited. No new dependencies. README/`.env.example`/`DEPLOY.md`
+needed no changes (no new env vars; the digest route and cron
+schedule already documented).
+
+### What was built
+
+1. **Needs-attention portal home** (`/portal`, Stream A): PageHeader
+   "Needs attention"; weekly-activity StatCards (attempts + active
+   students, last 7 days, scoped to the teacher's classes);
+   at-risk students with flag REASONS verbatim from `flagAtRisk`
+   (inactive 7+ days, accuracy drop 15+ pts, 2+ overdue), each
+   linking to the student profile; overdue assignments per student
+   with class + due date; each class's weakest topic (lowest average
+   mastery, only topics with 3+ attempts per student; otherwise
+   "Insufficient data"); exam-access/seats section rebuilt on
+   Cards/Badges with the 30-day expiry warning kept.
+2. **Class progress on DataTable** (`/portal/progress`, Stream A):
+   per-student-per-topic rows with search, sort, pagination and CSV
+   export; class/topic/date-range GET filters (date range re-derives
+   mastery from attempts in range via the existing
+   `calculateMastery`; no range = all-time report data). The heatmap
+   moved to the class page; the header says so and links there.
+3. **Class page** (`/portal/classes/[id]`, Stream B): Tabs
+   Heatmap/Students/Assignments. Heatmap: students × topics, mastery
+   colour + percentage, grey dash for insufficient data, sticky name
+   column, horizontal scroll inside the table wrapper, one report
+   load + capped attempts query (no N+1); cell click opens a Sheet
+   with that student's attempts on the topic; column headers link
+   to `/portal/assignments?new=1&classId=…&topicId=…`. Students tab:
+   roster with flags + per-row Assign links. Assignments tab:
+   read-only per-student status/score. Server-side scoping:
+   cross-org or unassigned-teacher class IDs 404.
+4. **Student profile** (`/portal/students/[id]`, Stream B): mastery by
+   topic (weakest first, "answer N more" wording under 3 attempts),
+   Recharts mastery-over-time chart (weekly accuracy + cumulative
+   recency-weighted mastery from attempts; Monday-UTC week buckets),
+   recent sessions, open mistakes via existing `computeMistakes`,
+   assignment history via `assignmentStatusForStudent`, at-risk
+   flags, and PRIVATE teacher notes (react-hook-form, saved via new
+   `PATCH /api/app/students/:id/notes`, staff-only with org/class
+   checks server-side, 4000-char Zod limit in shared
+   `teacherNotesSchema`).
+5. **Assignments UX** (`/portal/assignments`, Stream C): "New
+   assignment" Dialog; two-click creation from the assignments page,
+   heatmap headers, and class rows; `?new=1&classId=&topicId=`
+   pre-fill contract honoured (invalid/foreign ids ignored, params
+   stripped on close); per-student status + score tables with
+   "N of M completed" per assignment; toasts on success/failure;
+   full keyboard operability (focus trap, Escape, labelled fields).
+6. **Portal polish** (Stream C): hardcoded white surfaces removed
+   from students/teachers/content/audit/classes list pages (tokens
+   only); loading skeletons + error states verified present;
+   dead-link audit: `/portal/settings` still 404s (Phase 4 work,
+   intentionally left) and palette `[id]` links now resolve.
+7. **Weekly digest**: verified, NOT rewritten. Route
+   `src/app/api/cron/weekly-digest/route.ts` fails closed without
+   `CRON_SECRET`, requires exact Bearer match, GET/POST both
+   guarded; without Brevo `sendEmail` logs and the route reports
+   `digestsSent: 0`. Verified live with a throwaway test secret
+   (see testing below). Known limitation, not fixed (verify-only
+   scope): no per-org try/catch, so one failing org fails the run.
+
+### Bugs found and fixed during Phase 3
+
+1. **Progress filter overflow at 375px** (real bug, found by the
+   coordinator's temp checks): the class/topic `<select>` elements
+   sized to their longest option (~403px), overflowing the 375px
+   viewport by 44px. Fixed by the coordinator: selects/date inputs
+   got `w-full min-w-0` and each filter field wrapper got
+   `min-w-0 flex-1 … sm:flex-none`, so fields share the row and
+   shrink. Re-probed: page scroll width 375px; the wide table
+   itself scrolls inside its `overflow-x-auto` wrapper, as designed.
+2. **No product bugs in the streams' code.** Two e2e failures during
+   verification were cold-dev-server compile timeouts, not app bugs:
+   the first run's journey 1 timed out while routes compiled, and
+   the heatmap/notes journeys needed response-based waits for
+   first-hit route compiles (`/api/app/assignments`,
+   `/api/app/students/[id]/notes`). Both were fixed in the tests
+   (route warming + `waitForResponse` with 90s), and the routes
+   themselves were proven working (assignment POST returned 201 via
+   curl; the probe row was deleted afterwards). No app code changed
+   for these.
+
+### How it was tested (exact counts, all run)
+
+- Baseline before streams: typecheck clean, 125/125 Vitest,
+  production build passes (verified by the coordinator).
+- Per-stream: each worker ran typecheck + `npm test` green before
+  reporting (125/125, unchanged count — no new pure modules).
+- Combined (coordinator, after integrating the shared
+  `teacherNotesSchema` change + the overflow fix): `npm run
+  typecheck` clean; `npm test` 125/125 Vitest across 16 files;
+  `npm run build` passes.
+- `npm run test:e2e`: **9/9 Playwright journeys pass** on
+  `http://localhost:3000` (headless Chromium shell) against the
+  seeded local database, with a warm dev server (cold-compile
+  timeouts documented above). Journeys 1–6 are the pre-existing
+  ones (journey 2 updated: progress table + CSV button instead of
+  the old heatmap page); journey 7 is new (teacher assigns a topic
+  from the heatmap → assignment created → student sees it on
+  Today → assignment deleted afterwards); journey 8 is new
+  (student profile renders, chart renders, teacher note saves and
+  persists across reload, note cleared afterwards); journey 9 is
+  new (digest route: 401 without/wrong token, 200 with the test
+  `CRON_SECRET` from the Playwright webServer env, `digestsSent:
+  0`, `digestsSkippedNoEmail: 2`). Test students from the runs
+  were suspended afterwards (0 active `e2e-student-*` accounts;
+  Demo Institute seats free); no E2E assignments remain; Sara's
+  notes are empty.
+- Temporary interaction checks (specs deleted after running,
+  screenshots kept at `~/workspace/elite-exam-prep-phase3-shots/`):
+  3/3 passed — portal home + progress at 375px (no page overflow
+  once settled, dark mode with 0 `bg-white` elements), class
+  heatmap at 375px (wrapper scrolls, cell Sheet opens with Enter
+  and closes with Escape, profile dark-mode clean), assignment
+  Dialog opens/closes by keyboard.
+- `npm run verify:services`: Database PASS (local PostgreSQL),
+  Cloudinary SKIPPED, Brevo SKIPPED (both unconfigured).
+- Server log across the final e2e run: 0 Slot errors, 0
+  QueryErrors. Seven "destination stream errored" lines follow
+  successful 200 responses — aborted-stream noise when Playwright
+  navigated away mid-stream, not page errors. Digest "Brevo not
+  configured — skipping email" lines confirm the skipped-send
+  behaviour (7 lines across runs).
+- Services exercised: local PostgreSQL 16 only. Neon, Cloudinary,
+  Brevo, Sentry and the AI provider are code-only in this run (no
+  credentials; Neon remains network-blocked from the sandbox).
+
+### Files changed (Phase 3 only)
+
+- Coordinator: `src/collections/Users.ts` (`teacherNotes` field),
+  `src/migrations/20261207_214245.ts` + `.json` (new),
+  `src/lib/validation.ts` (`teacherNotesSchema`),
+  `src/components/portal/student-profile-notes-form.tsx` + notes
+  route (import the shared schema), `src/app/(frontend)/portal/
+  progress/page.tsx` (filter shrink fix), `e2e/journeys.spec.ts`
+  (journey 2 updated, journeys 7–9 new), `playwright.config.ts`
+  (test-only `CRON_SECRET` for the dev server).
+- Stream A: `src/app/(frontend)/portal/page.tsx`,
+  `src/app/(frontend)/portal/progress/page.tsx`,
+  `src/components/portal/attention-{at-risk,overdue,weakest-topics,
+  weekly-summary}.tsx`, `src/components/portal/
+  progress-mastery-table.tsx`.
+- Stream B: `src/app/(frontend)/portal/classes/[id]/page.tsx`,
+  `src/app/(frontend)/portal/students/[id]/page.tsx`,
+  `src/components/portal/heatmap-grid.tsx`,
+  `src/components/portal/student-profile-mastery-chart.tsx`,
+  `src/components/portal/student-profile-notes-form.tsx`,
+  `src/app/(frontend)/api/app/students/[id]/notes/route.ts`.
+- Stream C: `src/app/(frontend)/portal/assignments/page.tsx`,
+  `src/components/AssignmentForm.tsx`,
+  `src/components/portal/assignment-{create-dialog,list,
+  status-badge}.tsx`, token-only polish in portal
+  students/teachers/content/audit/classes list pages.
+
+### Demo logins (unchanged)
+
+- Student: `sara@demo-institute.example` / `Demo1234!`.
+- Teacher: `teacher@demo-institute.example` / `Demo1234!`.
+- Org admin: `manager@demo-institute.example` / `Demo1234!`.
+- Super admin (local only): `admin@local.test` / `Admin1234!`.
+
+### 5-minute click-through (supervisor demo)
+
+1. Sign in as the teacher → portal home "Needs attention": Liam
+   flagged (reasons shown), overdue assignments listed, weakest
+   topic per class.
+2. Open the class → Heatmap tab: click a cell → Sheet shows that
+   student's attempts on the topic → click "Assign this topic" in
+   a column header → Dialog opens pre-filled → create → the
+   assignment appears in the list.
+3. Sign in as Sara → Today shows the new assignment under
+   "Assigned to you".
+4. Back as the teacher → open Sara's profile: mastery chart,
+   sessions, mistakes, assignment history → save a private note →
+   reload → the note persists (students never see it).
+5. `/portal/progress`: filter by class/topic/date, Export CSV;
+   shrink to 375px and switch to dark mode — no overflow, no
+   white cards.
+
+### NOT done / untested in Phase 3
+
+- Heatmap usability with 60 students was NOT load-tested (seed has
+  3 students per class; the grid uses one report load + plain
+  buttons, but 60-row rendering was not measured).
+- Digest per-org error isolation (one failing org fails the run)
+  noted, not fixed — verify-only scope.
+- Chart weeks are Monday-UTC buckets, not Asia/Karachi calendar
+  weeks (deliberate approximation, recorded by Stream B).
+- `PortalStudentReport.classes` carries names only, so
+  weakest-topic matching joins on class name; duplicate class
+  names in one org would merge (names are unique in practice).
+- `/portal/settings` does not exist (Phase 4 work). The 60-student
+  heatmap load check, Sentry, and admin importer click-through
+  remain untested, as recorded previously.
+- The temp 375px specs were deleted after running; only their
+  screenshots remain.
+
+### Where the next run continues (Phase 4)
+
+Stop point: end of Phase 3, everything building and green
+(typecheck clean, 125/125 Vitest, 9/9 e2e, production build
+passes, no Slot/QueryError in the server log). Environment:
+PostgreSQL 16 running, migrations applied (including
+20261207_214245), seed loaded, super admin bootstrapped; if the VM
+was replaced, reinstall PostgreSQL 16, recreate role/database
+`elite`, run `printf 'y\n' | npm run migrate` + `npm run seed`
+with the `DATABASE_URI=postgresql://elite:elite@localhost:5432/
+elite_exam_prep` override, and re-run
+`scripts/bootstrap-super-admin.ts` — the sandbox `.env` still has
+no `SUPERADMIN_*` vars; never edit `.env`. Phase 4 per the plan:
+org-admin onboarding checklist, CSV invite wizard + invites
+management, seats panel + enforcement pages, super-admin
+overview/wizards/importer/content workflow/audit, account flows
+(welcome tour, forgot-password, session restore). The e2e suite
+now needs a warm dev server (or generous timeouts) on a cold
+start: first-hit route compiles can exceed 20s on this box —
+run against a pre-started dev server with the local
+`DATABASE_URI` override (and the test `CRON_SECRET` from
+`playwright.config.ts` for the digest journey). Still pending on
+the user's side (NOT sandbox work): migrate + seed from their own
+machine against Neon (live site reaches Neon but tables do not
+exist yet — re-check after the user runs them). Do not claim the
+live site works.
+
+## Six-phase upgrade (2026-12-07) — Phase 4 DONE, stopped at a clean boundary
+
+Phase 4 scope: org-admin and super-admin only, run in PARALLEL with
+quality gates: three worker streams (A: org-admin onboarding +
+settings/seats + invites management; B: CSV invite wizard + org
+wizard + audit log; C: admin overview/importer/content workflow +
+account flows + Payload admin branding) under one coordinator, with
+tight file ownership per stream. Shared files (`src/lib/*`,
+validation, migrations, e2e, UI primitives, AppShell, payload
+config) were coordinator-only; workers reported shared-change
+proposals instead of editing them. The backend was NOT rebuilt: seat
+enforcement, auditLogs + hooks, the question importer, content
+collections, and `/admin/overview` already existed from the earlier
+extension iteration and were verified instead; the streams built or
+restyled the UI surfaces on Phase 1 components. One
+coordinator-only schema change: Postgres enum values only — `orgAdmin`
+added to the invites `role` enum and `in review` added to the
+learning-contents `status` enum — via exactly one new migration
+`20261207_224219` created with `npm run migrate:create` and applied
+locally; no existing migration edited. No new dependencies.
+README.md updated (wizard, invites/settings pages, in-review status,
+orgAdmin-only audit); `.env.example`/`DEPLOY.md` needed no changes
+(no new env vars). No seed changes: the existing seed already covers
+every Phase 4 surface (orgs, classes, teachers, students, grants,
+assignments, audit rows).
+
+### What was built
+
+1. **Org-admin settings + seats + onboarding** (`/portal/settings`,
+   Stream A; was a 404): org details card, seats panel (per-grant
+   used/total from `getLiveGrants`/`countSeatsUsed`, binding limit =
+   smallest live grant, ≥90% usage warning, 14-days-before-expiry
+   warning, `EmptyState` with no grants), read-only note for
+   teachers, and the dismissible onboarding checklist (create class
+   → add teacher for institutes only → invite students → assign
+   first practice; steps derived from live counts; teacher step
+   hidden for independent-teacher orgs; hides when all done).
+   Dismissal is localStorage-only (`eep-onboarding-dismissed:<orgId>`),
+   not server-persisted — see "Not done" below.
+2. **Onboarding checklist on the portal home** (coordinator): the
+   same checklist renders above the weekly summary on `/portal` for
+   orgAdmins only (org-wide live counts), reusing the exported
+   `OnboardingStep` shape; teachers see only needs-attention content.
+3. **Invites management** (`/portal/invites`, Stream A): pending /
+   accepted / expired states derived from `acceptedAt`/`expiresAt`,
+   DataTable, Resend via the existing `POST /api/app/invites
+   {resendInviteId}`. Revoke had NO endpoint (verified live: `DELETE
+   /api/app/invites/:id` → 404; Payload REST delete superAdmin-only),
+   so the coordinator added a `POST {revokeInviteId}` branch to the
+   invites route (org-scoped, staff-only, refuses accepted invites,
+   deletes via Local API with `overrideAccess` so the `afterDelete`
+   hook writes `invite.revoked`) and wired Stream A's Revoke button
+   to it (toast + refresh).
+4. **CSV invite wizard** (`/portal/students/invite`, Stream B):
+   3-step Upload → Preview → Results; client-side blob template
+   (`name,email,class` + 2 example rows); per-row validation errors
+   with physical line numbers; only valid rows sent; 429 surfaced
+   distinctly with `Retry-After`; single invites remain from a Dialog
+   composing the existing `InviteForm` unchanged. Pure parser
+   `csv-invite-parse.ts` (quoted commas, BOM/CRLF, any header column
+   order, duplicate detection, case-insensitive class matching).
+5. **Create-organization wizard** (superAdmin, Stream B +
+   coordinator): 4 steps (details → first orgAdmin email → exam
+   access → review → create) as a Payload admin view at
+   `/admin/create-organization`, plus `POST
+   /api/app/admin/organizations` (superAdmin-only, Zod-validated,
+   slug uniqueness, orgAdmin-email-not-an-account, full
+   qualification→board→subject chain validation). The critical
+   blocker Stream B found — `Invites.role` allowed only
+   teacher/student, so no orgAdmin invite could exist — was fixed by
+   the coordinator: `orgAdmin` added to the role select in
+   `Invites.ts` and to `inviteSchema` in `validation.ts`; the staff
+   single-invite route rejects `role: 'orgAdmin'` with 403 (only the
+   superAdmin wizard endpoint may create orgAdmin invites); the
+   wizard endpoint now creates the invite row (hashed token, 7-day
+   expiry) + sends the email via `inviteEmail` + logs the dev link
+   when email is unconfigured, and returns the dev accept link
+   outside production when email is unconfigured (same pattern as
+   the invites route). Acceptance needs no change: the accept route
+   already sets the account role from the invite.
+6. **Audit log** (`/portal/audit`, Stream B + coordinator): restyled
+   on `PageHeader` + `AuditTable` (DataTable, search/action
+   filter/sort/pagination/CSV; actor, role, organization, action,
+   target, before/after diff capped at 10 lines, IP, time via
+   `formatDateTime`). Access restricted to orgAdmin-only by the
+   coordinator to match `canAccessAuditLog` and the `auditLogs`
+   collection read access (both return `false` for teachers) and the
+   brief — the `/portal/audit` guard blocks teachers, and the Audit
+   log nav link shows only to orgAdmins. No dedicated `/admin` audit
+   view was built: `auditLogs` is already browsable in the Payload
+   admin panel (verified 200 as superAdmin). New audit actions +
+   hooks (coordinator): `organization.created/updated/suspended/
+   reactivated/deleted` (new hooks on Organizations), `user.reactivated`
+   + `user.deleted` (Users afterChange/afterDelete), `invite.resent`
+   + `invite.accepted` (Invites afterChange, update-only via
+   `previousDoc`: token rotation = resend, `acceptedAt` set =
+   acceptance). Class creation/update hooks intentionally skipped
+   (only `class.deleted` exists) — logged as a remaining gap.
+7. **Admin overview restyle** (Stream C): `OverviewView` rewritten
+   on inline styles with Payload theme variables (the admin layout
+   never imports `globals.css`): stat cards, Recharts 30-day attempts
+   bar chart with text summary, seats-per-org table, grants expiring
+   in 30 days with names resolved, recent signups (latest 10),
+   loading + retry error states. Two real defects fixed: the old
+   `fetchCollection` appended a second `limit=100` to an attempts
+   query already carrying `limit=2000` (silent undercount), and the
+   old "Seats" stat summed `seatLimit` across per-subject grants
+   while enforcement uses the smallest grant limit — the table now
+   shows active students vs. smallest active grant limit.
+8. **Question importer restyle + end-to-end verification** (Stream
+   C): `ImportQuestions` restyled (Payload theme vars, labelled
+   controls, scrollable preview with Difficulty column,
+   `role="status"`/`role="alert"`; upload/preview/confirm logic
+   unchanged). Verified live in the UI with throwaway slugs, then
+   deleted: template CSV, 3-row preview (1 valid, 2 errors), confirm
+   "1 created, 0 updated, 2 skipped", re-run "0 created, 1 updated,
+   2 skipped" (upsert by slug proven), JSON multi-part import.
+   Question fields verified: `difficulty` required with DB default
+   `'medium'`; `commandWord`/`estimatedMinutes` from migration
+   `20261206_182859`; `skills` separate table; `parts` jsonb; live
+   counts 85 questions (36 easy / 37 medium / 12 hard). Preview
+   payload still lacks `commandWord`/`skills`/`estimatedMinutes`
+   columns (route-owned) — logged below.
+9. **Content workflow** (Stream C + coordinator): `status` gains
+   `'in review'` (draft → in review → published; student gates all
+   require `published`, so no gate change was needed; `StudyContentLike`
+   type updated). Preview endpoint `GET /api/app/study/preview?id=`
+   (superAdmin-only, always returns the student projection with
+   answer keys hidden, read-only, nothing recorded) and
+   `/admin/content-preview` view ("Preview as student", KaTeX via
+   `MathText`/`MathBlock`, lists all non-published items).
+10. **Payload admin branding** (Stream C + coordinator):
+    `AdminAvatar` verified NOT broken (collection header shows `SA`
+    initials, zero `<img>`) and left untouched. `AdminLogo`/
+    `AdminIcon` built per Payload 3.94.2
+    `admin.components.graphics.{Icon, Logo}` (inline SVG, indigo
+    rounded square + Σ, wordmark in `currentColor`) and registered
+    by the coordinator with both new views in `payload.config.ts`.
+    No colour theming exists in this Payload version (only
+    `admin.theme`). Pre-existing finding: custom admin views render
+    without the Payload shell (no header/nav), unlike collection
+    pages.
+11. **Account flows** (Stream C + coordinator): 3-step welcome tour
+    (`WelcomeTourGate`, role-aware copy, Skip/Back/Next/Escape,
+    Radix focus trap; "seen" localStorage-only, keyed
+    `eep-welcome-tour-seen:<userId>`) wired into the student layout
+    by Stream C and into the portal layout by the coordinator.
+    Forgot-password verified unchanged: unknown and existing emails
+    return byte-identical `200 {"ok":true}`. Session restore: the
+    coordinator added `src/proxy.ts` (Next 16 proxy convention,
+    matcher `/app/:path*` + `/portal/:path*`) redirecting to
+    `/login?next=<full pathname + search>` when the `payload-token`
+    cookie is absent (cookie name verified live via Set-Cookie; no
+    `cookiePrefix` override exists). Partial fix, logged honestly:
+    an expired-but-present token still falls through to the layout
+    redirect (`/login?next=/app` or `/portal`). Access-paused page
+    verified live (no grants → "Your exam access has ended", history
+    kept, no deletion).
+12. **CSV parser fix** (coordinator): `parseCsvInvites` in
+    `src/lib/validation.ts` rewritten with a quoted-field parser and
+    physical line numbers (header-aware). The old version was off by
+    one when a header was present and split naively on commas (a
+    name like `Doe, Jane` broke). Existing test still passes
+    (counts only); 3 new cases added (quoted comma, header line
+    numbers, blank-line line numbers).
+
+### How it was tested (exact counts, all run)
+
+- Per-stream: typecheck + Vitest green before merge (Stream A:
+  HTML/API probes only, no browser check — see below; Stream B:
+  146/146 across 18 files, 7/7 CSV Playwright checks, 16/17 audit
+  checks, 9/9 SSR checks; Stream C: typecheck clean, 146/146,
+  temp Playwright suite 5/5).
+- Combined: `npm run typecheck` clean; `npm test` 149/149 across 18
+  files (125 baseline + 13 csv-invite + 8 audit-diff + 3 new
+  CSV-parser cases); `npm run build` clean (production build, proxy
+  listed as Middleware).
+- `npm run test:e2e` 13/13 on `http://localhost:3000` with a warm dev
+  server (9 existing journeys + 4 new: CSV preview with invalid row
+  → confirm → revoke + `invite.revoked` audit row; org wizard UI
+  creates org + endpoint accept flow → new orgAdmin signs in, staff
+  tour, `/portal/settings` shows `0 / 5 seats`; audit entry after a
+  grant change + teacher blocked from `/portal/audit`; proxy
+  redirect preserves the requested page). The welcome-tour journey
+  was folded into journey 1 (tour shows on first sign-in, Skip,
+  reload shows nothing). One pre-existing journey needed a longer
+  timeout (cold session-runner compile; test issue, not an app
+  bug). E2E test students suspended afterwards; Demo Institute back
+  to 3 active students; 0 pending e2e invites; 0 probe orgs.
+- Temp 375px/dark-mode/keyboard spec 4/4 (no horizontal overflow on
+  settings/invites/CSV-wizard/audit at 375px; dark scheme body
+  background Lab L* 1.77; CSV preview reachable + activatable by
+  Tab/Enter; tour skippable by Tab/Enter) — spec deleted after
+  running, like Phase 3.
+- `npm run verify:services` with the local override: Database PASS,
+  Cloudinary SKIPPED, Brevo SKIPPED. (Without the override it fails
+  on the sandbox-blocked Neon string in `.env` — expected; the
+  sandbox cannot reach Neon.)
+- Live curl/API probes (coordinator + streams): seat enforcement at
+  creation (409 at 3/3) and acceptance (409, no user created);
+  grant-blocked `/app` access-paused page; resend token rotation;
+  org-wizard endpoint 201 + `grant.created` audit row; mismatched
+  board rejected 400; audit hooks verified firing for
+  grant.created/updated/deleted, invite.sent/resent/revoked,
+  user.deactivated/roleChanged, class.deleted; orgAdmin REST returns
+  only their org; content preview 200 with zero answer-key leakage,
+  student preview 403, deleted draft 404.
+- Server log: 0 Slot errors, 0 QueryErrors in the final dev-server
+  log (the one DrizzleQueryError in the earlier log is fallout from
+  the coordinator terminating stuck backends during the deadlock
+  investigation below — "terminating connection due to administrator
+  command" — not an app bug).
+
+### Bugs found and fixed during Phase 4
+
+1. **Organization delete deadlocked the database (coordinator,
+   real, serious).** Deleting an organization via Payload REST hung
+   for 54s, then 3.7min, twice, leaving `idle in transaction`
+   sessions (`delete from "payload_preferences"`) and blocked
+   `audit_logs` inserts, wedging the pool. Root cause: the new
+   `organization.deleted` audit hook set `organizationId` to the org
+   being deleted; `audit_logs.organization` is a foreign key to
+   `organizations`, and the audit insert runs on a separate pool
+   connection outside the delete transaction, so it waited on the
+   delete transaction, which waited on the hook. Fix: the hook now
+   writes `organizationId: null` (target id + before-snapshot kept;
+   visible to superAdmins in `/admin`). Verified live afterwards:
+   org create + REST delete completed in 111ms with the audit row
+   written. Stuck backends were terminated by the coordinator and
+   probe orgs cleaned up; no user data was affected.
+2. **Session restore lost the destination page (Stream C found,
+   coordinator fixed partially).** Unauthenticated `/app/mistakes`
+   redirected to `/login?next=/app` because both layouts hardcode
+   their root. Fixed with `src/proxy.ts` (see above); expired-token
+   case remains a partial fix.
+3. **Audit `DiffCell` crashed on rows with `before: null`** (Stream
+   B, own code): regression test added, re-verified live.
+4. **Overview undercount + wrong seats stat** (Stream C, see item 7
+   above).
+
+### What is NOT done / untested
+
+- Onboarding dismissal and welcome-tour "seen" state are
+  localStorage-only (both logged plainly in code); a server field
+  would need a migration — Phase 5+ decision, not silently done.
+- Digest per-org error isolation (one failing org fails the run)
+  noted in Phase 3, not fixed.
+- 60-student heatmap load unmeasured; chart weeks are Monday-UTC
+  buckets, not Asia/Karachi calendar weeks (deliberate
+  approximation); weakest-topic matching joins on class name.
+- Class creation/update write no audit rows (only `class.deleted`
+  exists) — intentionally skipped; audit rows written from custom
+  routes/Local API have `actor`/`actorRole`/`ip` NULL (pre-existing;
+  `getPayloadClient()` carries no user context) — logged, not
+  fixed broadly.
+- Content-preview view and logo/icon inside real admin chrome:
+  rendering verified (views load, wizard UI journey passes), but
+  dark-mode rendering and 375px checks for admin views were not run
+  (admin views use Payload theme vars only); custom views render
+  without the Payload shell (pre-existing).
+- Importer preview payload lacks `commandWord`/`skills`/
+  `estimatedMinutes` columns (created rows carry them).
+- Forgot-password rate limit not exhausted/re-tested this phase;
+  session-restore fix is partial (expired-but-present token).
+- Sentry was not exercised (no DSN); the admin importer click-
+  through and org-wizard UI journey ARE now covered (this phase).
+- Stream A did no visual/browser check of its own pages (HTML/API
+  probes only); the combined temp checks + e2e cover settings/
+  invites at 375px and in dark mode, but Dialog/dismiss-click/
+  keyboard behaviour of the checklist itself was not clicked
+  through in a browser.
+- CSV uploads count against the 5/hour/org limit: each full e2e run
+  uses 1 Demo Institute upload; repeated runs within an hour can
+  hit 429 (the wizard surfaces it correctly).
+
+### Services exercised vs code-only
+
+- Exercised: local PostgreSQL 16 only (migrate, seed, all journeys,
+  probes). Everything else is code waiting for credentials: Neon
+  (sandbox Postgres TCP blocked; migrate/seed against Neon still
+  pending on the user's machine — the live site still shows missing
+  tables until then), Cloudinary (local-disk fallback), Brevo
+  (console-log fallback; no email sent), Sentry (unset), AI
+  provider (unset; AI buttons hidden).
+
+### Files changed (Phase 4)
+
+- Stream A (new): `src/app/(frontend)/portal/settings/page.tsx`,
+  `src/components/portal/seats-panel.tsx`,
+  `src/components/portal/onboarding-checklist.tsx`,
+  `src/app/(frontend)/portal/invites/page.tsx`,
+  `src/components/portal/invite-mgmt-table.tsx`,
+  `src/components/portal/invite-mgmt-create-dialog.tsx`.
+- Stream B (new/edited): `src/app/(frontend)/portal/students/invite/page.tsx`,
+  `src/components/portal/csv-invite-*.tsx`,
+  `tests/csv-invite.test.ts`,
+  `src/components/admin/org-wizard-form.tsx`,
+  `src/components/admin/org-wizard-view.tsx`,
+  `src/app/(frontend)/api/app/admin/organizations/route.ts`,
+  `src/app/(frontend)/portal/audit/page.tsx`,
+  `src/components/portal/audit-table.tsx`,
+  `src/components/portal/audit-diff.ts`, `tests/audit-diff.test.ts`.
+- Stream C (new/edited): `src/components/admin/OverviewView.tsx`,
+  `src/components/admin/ImportQuestions.tsx`,
+  `src/app/(frontend)/api/app/study/preview/route.ts`,
+  `src/components/admin/content-preview.tsx`,
+  `src/components/admin/AdminLogo.tsx`,
+  `src/components/admin/AdminIcon.tsx`,
+  `src/components/account-welcome-tour.tsx`,
+  `src/app/(frontend)/app/layout.tsx`.
+- Coordinator-only: `src/lib/audit.ts`, `src/collections/Organizations.ts`,
+  `src/collections/Users.ts`, `src/collections/Invites.ts`,
+  `src/collections/StudyContent.ts`, `src/lib/validation.ts`,
+  `src/lib/access-rules.ts`,
+  `src/app/(frontend)/api/app/invites/route.ts`,
+  `src/app/(frontend)/api/app/admin/organizations/route.ts`,
+  `src/components/portal/invite-mgmt-table.tsx` (revoke wiring),
+  `src/components/admin/org-wizard-form.tsx` (copy),
+  `payload.config.ts`, `src/app/(frontend)/portal/layout.tsx`,
+  `src/app/(frontend)/portal/audit/page.tsx` (guard),
+  `src/app/(frontend)/portal/page.tsx` (checklist),
+  `src/proxy.ts` (new), `src/migrations/20261207_224219.ts` (+ JSON),
+  `e2e/helpers.ts`, `e2e/journeys.spec.ts`,
+  `tests/import-mapper.test.ts`, `README.md`.
+
+### Demo logins (unchanged)
+
+- Sandbox super admin `admin@local.test` / `Admin1234!` (local only).
+- `manager@demo-institute.example`, `teacher@demo-institute.example`,
+  `sara@demo-institute.example`, `rivera@example.com` — password
+  `Demo1234!` for all seeded accounts.
+
+### 5-minute click-through (supervisor demo)
+
+1. Student: sign in as Sara → welcome tour → Skip → Today → start a
+   5-question practice session → summary → Mistakes → Try again.
+2. Teacher: sign in as the teacher → Needs attention → class page →
+   Heatmap tab → Assign this topic → assignment created → sign in as
+   Sara → assignment on Today.
+3. Org admin: sign in as the manager → Needs attention (onboarding
+   checklist) → Settings (seats panel) → Invites (resend/revoke) →
+   Invite students → paste 1 good + 1 bad CSV row → Preview → Send.
+4. Super admin: sign in at `/admin` → Overview (charts, seats,
+   expiring grants, signups) → Create organization wizard →
+   content-preview → Import questions (template → preview → confirm).
+
+### Where the next run continues (Phase 5)
+
+Stop point: end of Phase 4, everything building and green
+(typecheck clean, 149/149 Vitest across 18 files, 13/13 e2e,
+production build passes, verify:services Database PASS). Environment:
+PostgreSQL 16 running, migrations applied (including
+20261207_224219), seed loaded, super admin bootstrapped; if the VM
+was replaced, reinstall PostgreSQL 16, recreate role/database
+`elite`, run `printf 'y\n' | npm run migrate` + `npm run seed` with
+the `DATABASE_URI=postgresql://elite:elite@localhost:5432/
+elite_exam_prep` override, and re-run
+`scripts/bootstrap-super-admin.ts` — the sandbox `.env` still has
+no `SUPERADMIN_*` vars; never edit `.env`. A warm dev server on
+`http://localhost:3000` with the local override (and the test
+`CRON_SECRET` from `playwright.config.ts`) is required for e2e;
+cold route compiles exceed 20s on this box. Phase 5 per the brief:
+Postgres rate limiting + tests, access-rule tests for new
+collections, Playwright journeys incl. mobile 375px, optional
+Sentry, `/api/health`, `verify-services`, WCAG 2.2 AA, Lighthouse
+90+ targets. Still pending on the user's side (NOT sandbox work):
+migrate + seed from their own machine against Neon; Cloudinary +
+Brevo credentials before the real pilot. Do not claim the live site
+works. Do NOT start Phase 5 without a fresh coordinator brief.
+
+## Six-phase upgrade (2026-12-07) — Phase 5 DONE, stopped at a clean boundary
+
+Phase 5 scope: hardening and quality ONLY, run in PARALLEL with
+quality gates: three worker streams (A: rate limiting + access-rule
+tests; B: end-to-end expansion + health + performance; C:
+accessibility sweep + hardening carryovers) under one coordinator,
+with tight file ownership per stream. Shared files (`src/lib/*`,
+validation, migrations, e2e, UI primitives, AppShell, payload
+config) were coordinator-only; workers reported shared-change
+proposals instead of editing them. No new product features were
+built and no schema change was needed: no new migration, no
+existing migration edited, no new dependencies. The backend was
+NOT rebuilt: rate limiting, access rules, the digest route, the
+health route and `verify-services` already existed and were
+verified instead; the coordinator fixed only defects the streams
+proved with tests or live probes. README.md updated (login lock
+15 minutes, grant-scope filter guard, parts field rule, class
+audit actions, digest failure reporting, contrast token change);
+`.env.example`/`DEPLOY.md` needed no changes (no new env vars).
+
+### What was verified and fixed
+
+1. **Rate limiting** (Stream A + coordinator): all five presets
+   proven — login 5/15 min via Payload's `maxLoginAttempts` lock
+   (live-probed: 5 wrong passwords → lock, correct login after
+   SQL unlock works, account restored), forgot-password 3/hour
+   per email INCLUDING the exhausted path (never verified before:
+   3×200, 4th/5th → 429 with `Retry-After`), invite creation
+   100/hour per org (101st counted request → 429), CSV upload
+   5/hour per org (6th → 429), answer submit 60/min per user
+   (61st → 429). 31 new unit tests pin preset values, window
+   math, per-key isolation and 429 shaping. The HTTP probes were
+   deliberately NOT committed as Vitest tests (they consume real
+   windows and need a dev server); the test file header says so.
+   **Fix (coordinator): the login lock was 10 minutes while README
+   and `RATE_LIMITS.login` said 15** — `lockTime` is now 15
+   minutes and the tests pin the alignment.
+2. **Access rules for all 25 collections** (Stream A + coordinator):
+   41 new tests covering every collection including practiceSessions,
+   reviewItems, assignments, aiRequests, auditLogs, rateLimits and
+   the `teacherNotes` field, plus boundary cases (inclusive grant
+   dates, `in review` content, multi-grant students) and direct
+   tests of every collection's `access` functions. **Two HIGH
+   defects found and fixed by the coordinator:**
+   - **Multi-part `parts` answers leaked via Payload REST.**
+     `GET /api/questions` as a student returned `parts[0].
+     correctAnswer`/`workedSolution` while top-level keys were
+     hidden (live-proven on `quadratic-parts-a-b`). Cause: no
+     field-level rule on the `parts` JSON field. Fix: the same
+     `role !== 'student'` read rule as `correctAnswer`. Safe:
+     all server code reads questions with `overrideAccess` and
+     `publicSessionQuestion` strips part keys itself; the
+     library route omits `parts`. Re-proven live after the fix:
+     `parts` is absent from the student REST response.
+   - **Library topic filter overwrote grant scope.** Both
+     `GET /api/app/questions` and `/app/library` replaced the
+     grant-scoped `where.topic = { in: topicIds }` with
+     `where.topic = { equals: <any topic id> }`, so a student
+     with any live grant could fetch any topic's questions.
+     Fix: a student topic filter outside `topicIds` now yields
+     no rows in the route (staff filtering unchanged) and is
+     ignored on the library page. Live-proven after the fix
+     with a throwaway ungranted subject/topic (created, probed,
+     deleted): filtered request → 0 docs, unfiltered → 85 docs.
+   - **OrgAdmins could update organization `type`/`status`** despite
+     the comment saying they could not. Fix: superAdmin-only
+     field `update` access on both fields. Live-proven: an
+     orgAdmin PATCH changing both is stripped, org stays
+     `active`/`institute`.
+   - Dead helpers left as-is, logged below (F5).
+3. **End-to-end expansion** (Stream B): 3 new spec files, 5 new
+   journeys, all passing — mobile 375px full student loop and
+   teacher heatmap (no page overflow; table scrolls inside its
+   wrapper; Sheet opens/closes with Escape), question importer
+   click-through (template download → 1 valid + 1 invalid row →
+   preview error → confirm counts → re-run upsert → throwaway
+   question deleted), Sentry inert with no DSN (zero Sentry
+   requests across a full session + forced errors), `/api/health`
+   ok + `databaseMs`. **Performance measured honestly: Lighthouse
+   was NOT run** (no Lighthouse binary in the sandbox; only the
+   Chromium headless shell). Measured instead: warm anonymous
+   GETs (`/` ~0.03–0.05s after first compile, `/login` ~0.04s,
+   `/api/health` ~0.01s), authenticated SSR (`/app` 0.86–1.8s,
+   `/app/mistakes` 0.8–1.7s, `/app/study` ~0.6s), build output
+   (`.next/static` 6.0 MB; no per-route sizes — every route is
+   dynamic), image audit (1 raw `<img>`: the org logo in
+   AppShell; 1 `next/image`: QuestionDiagram). No scores are
+   claimed. `verify:services` run: Database PASS, Cloudinary
+   SKIPPED, Brevo SKIPPED.
+4. **Accessibility sweep** (Stream C): 14 fixes in owned
+   components — focus moves to feedback/question-top/end-state in
+   SessionRunner (was lost to `<body>` on unmount), keyboard
+   handler no longer hijacks typing keys (all inputs/textareas/
+   selects/content-editable + modified keys skipped), timer gets
+   `role="timer"`, hints and quiz results in `aria-live` regions,
+   focus handling on PracticeForm Try-again, heatmap Developing
+   cell amber-700 → amber-800 (4.48:1 → 6.32:1), heatmap table
+   semantics (`caption`, `scope`), chart data alternative
+   (sr-only point list) + dashed mastery line, KaTeX field label
+   association, `role="status"` on silent success messages,
+   `aria-sort` moved to header cells, maths toolbar `role="group"`,
+   ineffective `aria-label` removed. Keyboard-only session proven
+   live (Tab/Enter/1–4, focus to feedback, 21 stops no trap,
+   Escape closes Dialog/Sheet). Field sweep over 7 student pages:
+   zero unlabelled fields. Contrast check (throwaway script,
+   deleted): light-mode **success-foreground on success 3.51:1
+   FAIL** and muted-on-muted 4.35:1 marginal — **fix
+   (coordinator): light tokens darkened** (`--success` 0.596 →
+   0.52 oklch, `--muted-foreground` 0.554 → 0.52; `--chart-2`
+   kept in sync); dark mode all pairs pass; heatmap/chart pairs
+   pass after the amber fix.
+5. **Carryovers** (Stream C proposals, coordinator-applied where
+   low-risk and proven):
+   - **Weekly-digest per-org isolation: APPLIED.** The cron route
+     loop is now wrapped in try/catch; a failing org is recorded
+     (`digestsFailed` in the response) and the run continues.
+     Happy path re-proven live (200, `digestsFailed: 0`, 401
+     without token). A deliberately-failing org was NOT staged,
+     so the catch path itself is code-reviewed, not live-proven.
+   - **Class create/update audit hooks: APPLIED.** `class.created`
+     / `class.updated` added to `AUDIT_ACTIONS` + an `afterChange`
+     hook on Classes (name-only snapshots, mirroring the delete
+     hook; deadlock-safe — the referenced org still exists).
+     Live-proven: manager creates + renames a class via REST,
+     both audit rows appear.
+   - **Chart week buckets Asia/Karachi: APPLIED.** New
+     `mondayOfWeek` helper in `format-date.ts` (Karachi default)
+     + 3 unit tests including the boundary case (Sun 20:00 UTC
+     = Mon 01:00 PKT → 5 Apr bucket, not 29 Mar); the student
+     profile page uses it; the caption now says "Solid line /
+     Dashed line" instead of naming colours.
+   - **Proxy expired-token case: NOT DONE** (see below).
+   - **Org logo raw `<img>` in AppShell: left as-is** (renders
+     fine, fixed 40×40, no shift observed; switching to
+     `next/image` needs remote-pattern verification for
+     Cloudinary/local URLs — follow-up, not a defect).
+
+### Bugs found and fixed during Phase 5 (coordinator)
+
+1. **Parts answer leak via REST** (HIGH, live-proven, fixed —
+   see item 2 above).
+2. **Grant-scope overwrite by topic filter** (HIGH, code-verified
+   in two places, live-proven after fix — see item 2 above).
+3. **Login lock 10 min vs documented 15 min** (fixed — see item
+   1 above).
+4. **OrgAdmin type/status update** (fixed — see item 2 above).
+5. **Digest per-org failure abort** (fixed — see item 5 above).
+6. **Contrast failures** (fixed — see item 4 above).
+7. **Class audit gap** (fixed — see item 5 above).
+8. **Chart UTC buckets** (fixed — see item 5 above).
+9. One test needed updating mid-integration (the organizations
+   test pinned the old no-rule state for `type`/`status`); the
+   coordinator updated it to pin the new rule. No stream code
+   needed product changes for test failures.
+
+### How it was tested (exact counts, all run)
+
+- Baseline before streams: typecheck clean, 149/149 Vitest,
+  production build passes, `/api/health` ok, warm dev server.
+- Per-stream: typecheck + Vitest green (Stream A 221/221 across
+  20 files at its final run; Stream B typecheck clean + 5/5 new
+  journeys; Stream C typecheck clean + 221/221 combined).
+- Combined (coordinator, after all fixes): `npm run typecheck`
+  clean; `npm test` **224/224 across 20 files** (149 baseline +
+  72 Stream A + 3 new `mondayOfWeek` cases); `npm run build`
+  clean (production build, proxy listed as Middleware).
+- `npm run test:e2e`: **18/18** on `http://localhost:3000`
+  with a warm dev server (13 existing + 5 new Phase 5 journeys).
+  E2E test students suspended afterwards (15 `e2e-student-*`
+  accounts suspended); 0 pending invites; Demo Institute back
+  to 3 active students.
+- Coordinator live probes (script under `/tmp`, deleted
+  afterwards): **17/17 passed** — F1 parts hidden, F2 ungranted
+  topic empty + granted library intact, F4 org type/status
+  blocked, class.created/updated audit rows, digest 200/401 +
+  `digestsFailed`. Probe subject/topic/classes created and
+  deleted afterwards (0 remaining); Demo Institute still
+  `active`.
+- `npm run verify:services` with the local override: Database
+  PASS, Cloudinary SKIPPED, Brevo SKIPPED.
+- Server log across the final e2e run: 0 Slot errors, 0
+  QueryErrors.
+- Rate-limit probe rows from Stream A's HTTP probes (which had
+  filled the Demo Institute invite/CSV windows) were deleted
+  from `rate_limits` before the e2e run so journeys would not
+  429; the table holds ephemeral windows only, no user data.
+
+### What is NOT done / untested
+
+- Digest catch path (one org throwing) is code-reviewed only;
+  no failing org was staged. The `/app/library` page's grant-scope
+  guard is likewise code-reviewed only — the live F2 probe covered
+  the API route. Forgot-password rate limit was
+  proven by Stream A probes, not re-proven by the coordinator.
+  Auto-unlock after the 15-minute login lock was not waited out
+  (config value pinned by test; 10-minute lock recovery was
+  proven live in the prior run).
+- `canAccessOrgRow` / `canAccessOwnRow` / `canStudentReadAssignment`
+  remain unused helpers (Stream A F5). `canStudentReadAssignment`
+  returns `true` for any orgAdmin/teacher with no org/class
+  check and must NOT be wired in as-is; wire with scope checks
+  or delete deliberately in a later pass.
+- Proxy expired-token case left as-is (Stream C verified:
+  validating the JWT in the proxy would need `jose`, a
+  transitive-only dependency, or hand-rolled HMAC verification —
+  wrong risk/benefit for a `?next=` precision loss; layouts
+  already redirect safely). Logged, not fixed.
+- Maths symbol toolbar is 17 Tab stops (not a trap; toolbar
+  pattern with arrow keys is follow-up work). `/portal/classes`
+  list has no per-class links (reachable via home card / Cmd+K).
+  Chart caption change applied; the chart itself was not
+  re-probed live after the bucket change (unit tests cover the
+  helper; seeded attempts render the chart in e2e journey 7).
+- Lighthouse was not run (no binary in sandbox); no
+  Performance/Accessibility scores claimed. 60-student heatmap
+  load still unmeasured. No real screen reader was available
+  (aria verified via DOM/live-region checks only). Admin views'
+  dark-mode/375px rendering still untested (Payload theme vars).
+  Sentry still not exercised (no DSN; inertness proven).
+  Onboarding dismissal + tour "seen" still localStorage-only.
+  Weakest-topic class-name join, Monday-UTC wording elsewhere
+  (none found beyond the chart), and audit actor/IP NULL for
+  Local API writes remain as logged in Phase 4.
+- The `parts` field rule hides `parts` from students at the
+  Payload layer; any future server read of questions WITHOUT
+  `overrideAccess` in student context would lose part text —
+  all current reads use `overrideAccess` (verified by grep).
+
+### Services exercised vs code-only
+
+- Exercised: local PostgreSQL 16 only (migrate, seed, all
+  journeys, probes). Everything else is code waiting for
+  credentials: Neon (sandbox Postgres TCP blocked; migrate/seed
+  against Neon still pending on the user's machine), Cloudinary
+  (local-disk fallback), Brevo (console-log fallback; no email
+  sent), Sentry (unset; inertness proven), AI provider (unset;
+  AI buttons hidden).
+
+### Files changed (Phase 5)
+
+- Stream A (new): `tests/rate-limit-presets.test.ts`,
+  `tests/access-rules-coverage.test.ts`.
+- Stream B (new): `e2e/phase5-mobile.spec.ts`,
+  `e2e/phase5-importer.spec.ts`,
+  `e2e/phase5-sentry-health.spec.ts`.
+- Stream C (edited): `src/components/SessionRunner.tsx`,
+  `src/components/PracticeForm.tsx`,
+  `src/components/StudyQuizRunner.tsx`,
+  `src/components/portal/heatmap-grid.tsx`,
+  `src/components/portal/student-profile-mastery-chart.tsx`,
+  `src/components/admin/KatexField.tsx`,
+  `src/components/admin/ImportLearningContent.tsx`,
+  `src/components/InviteForms.tsx`,
+  `src/components/VerifyEmailClient.tsx`,
+  `src/components/app/DataTable.tsx`,
+  `src/components/MathInput.tsx`,
+  `src/components/portal/onboarding-checklist.tsx`.
+- Coordinator-only: `src/collections/Questions.ts` (`parts`
+  read rule), `src/collections/Users.ts` (`lockTime` 15 min),
+  `src/collections/Organizations.ts` (`type`/`status` update
+  rules), `src/collections/Classes.ts` (audit `afterChange`),
+  `src/lib/audit.ts` (`class.created`/`class.updated`),
+  `src/lib/format-date.ts` (`mondayOfWeek`),
+  `src/app/(frontend)/api/app/questions/route.ts` (grant-scope
+  guard), `src/app/(frontend)/app/library/page.tsx`
+  (grant-scope guard), `src/app/api/cron/weekly-digest/route.ts`
+  (per-org try/catch + `digestsFailed`),
+  `src/app/(frontend)/portal/students/[id]/page.tsx`
+  (Karachi buckets + caption),
+  `src/app/globals.css` (light success/muted tokens),
+  `tests/access-rules-coverage.test.ts`,
+  `tests/rate-limit-presets.test.ts`,
+  `tests/format-date.test.ts`, `README.md`.
+
+### Demo logins (unchanged)
+
+- Sandbox super admin `admin@local.test` / `Admin1234!` (local only).
+- `manager@demo-institute.example`, `teacher@demo-institute.example`,
+  `sara@demo-institute.example`, `rivera@example.com` — password
+  `Demo1234!` for all seeded accounts.
+
+### 5-minute click-through (supervisor demo)
+
+1. Student: sign in as Sara → welcome tour → Skip → Today → start a
+   5-question practice session (keyboard only: `1`–`4` + Enter) →
+   summary → Mistakes → Try again. Shrink to 375px: no overflow.
+2. Teacher: sign in as the teacher → Needs attention → class page →
+   Heatmap tab → click a cell → Sheet → "Assign this topic" →
+   Sara sees it on Today → Sara's profile: chart (dashed mastery
+   line), sessions, mistakes, private note.
+3. Org admin: sign in as the manager → onboarding checklist →
+   Settings (seats panel) → Invites (resend/revoke) → CSV wizard
+   (1 good + 1 bad row → Preview → Send) → Audit log shows the
+   invite + class rows.
+4. Super admin: sign in at `/admin` → Overview (charts, seats,
+   expiring grants, signups) → Create organization wizard →
+   content-preview → Import questions (template → preview →
+   confirm → upsert re-run).
+5. Hardening spot-checks: `/api/health` returns ok; wrong password
+   5 times locks the account for 15 minutes; a student opening
+   `/api/questions` directly never sees an answer key, including
+   inside multi-part `parts`.
+
+### Where the next run continues (Phase 6)
+
+Stop point: end of Phase 5, everything building and green
+(typecheck clean, 224/224 Vitest across 20 files, 18/18 e2e,
+production build passes, verify:services Database PASS).
+Environment: PostgreSQL 16 running, migrations applied (latest
+20261207_224219), seed loaded, super admin bootstrapped; if the
+VM was replaced, reinstall PostgreSQL 16, recreate role/database
+`elite`, run `printf 'y\n' | npm run migrate` + `npm run seed`
+with the `DATABASE_URI=postgresql://elite:elite@localhost:5432/
+elite_exam_prep` override, and re-run
+`scripts/bootstrap-super-admin.ts` — the sandbox `.env` still
+has no `SUPERADMIN_*` vars; never edit `.env`. A warm dev server
+on `http://localhost:3000` with the local override (and the test
+`CRON_SECRET` from `playwright.config.ts`) is required for e2e;
+cold route compiles exceed 20s on this box. Phase 6 per the
+brief: landing page rebuild (hero, Sign in / For institutes, real
+Today screenshot from the running app, three feature sections
+with screenshots, three-step How it works, FAQ, footer, privacy +
+terms pages), favicon, Open Graph image, per-route titles,
+150–200ms transitions on dialogs/feedback only. Phase 1/2
+screenshots are stale and must be retaken. Still pending on the
+user's side (NOT sandbox work): migrate + seed from their own
+machine against Neon; Cloudinary + Brevo credentials before the
+real pilot. Do not claim the live site works. Do NOT start Phase
+6 without a fresh coordinator brief.
+
+## Six-phase upgrade (2026-12-07) — Phase 6 DONE, project complete
+
+Phase 6 scope: landing page and polish ONLY, run in PARALLEL with
+quality gates: two worker streams (A: landing rebuild + content
+pages; B: screenshots, favicon/OG, transitions audit + final sweep)
+under one coordinator, with tight file ownership per stream. Shared
+files (`src/lib/*`, validation, migrations, e2e, UI primitives,
+AppShell, layout, globals.css) were coordinator-only. No new product
+features were built and no schema change was needed: no new
+migration, no existing migration edited, no new dependencies. The
+backend was NOT rebuilt. The coordinator restored the sandbox
+environment first (the VM had no PostgreSQL: installed
+postgresql-16 from the local apt cache with dpkg, started the
+cluster with pg_ctlcluster, created role/database `elite`,
+migrated, seeded, bootstrapped the super admin) and established
+the baseline before fanning out. README.md updated (landing page
+section); `.env.example`/`DEPLOY.md` needed no changes (no new env
+vars).
+
+### What was built
+
+1. **Landing page rebuild** (Stream A): `/` recomposed from new
+   `landing-*` components on the Phase 1 tokens (indigo 600,
+   1200px max width, dark-mode clean, 375px clean) — header with
+   wordmark, For institutes anchor, Sign in and real theme toggle;
+   hero with honest one-sentence description, Sign in / For
+   institutes actions, invite-only note and the real Today
+   screenshot; three feature sections, each with a real
+   screenshot (server-side marking; teacher insight; run by your
+   institute); three-step How it works stating plainly there is
+   no public sign-up and no contact form/pricing was invented;
+   six-question FAQ with only true answers; footer (Privacy,
+   Terms, Sign in — no `/admin` link anywhere, grep-verified).
+   `force-dynamic` dropped from `page.tsx` (see caveat below).
+   Privacy + Terms pages with honest plain wording from README +
+   `src/lib/email.ts` + `src/lib/grants.ts` (invite-only, roles,
+   PostgreSQL storage, Cloudinary-when-configured otherwise local
+   disk, Brevo-when-configured otherwise logged, no payments, no
+   advertising; no invented address/DPO/retention claims).
+   Metadata-only title/description edits on login,
+   forgot-password, reset-password, verify, accept-invite,
+   forbidden and not-found.
+2. **Screenshots, favicon, OG** (Stream B): four REAL screenshots
+   captured from the running app with seeded demo data at
+   1280×800 via Playwright + Chromium headless shell (Sara Today,
+   unanswered question screen, teacher heatmap, super-admin
+   overview), shipped as `public/landing/*.png` and wired into
+   the landing page. Favicon replaced with a VALID ICO (magic
+   `00 00 01 00`, 32×32 PNG payload, indigo rounded square + "E",
+   drawn programmatically, served from `public/` only, 200 +
+   `image/x-icon`, zero 404s). `public/og.png` 1200×630 built
+   from the real Today screenshot with an opaque indigo title
+   band. Aria wiring fixes (missing `aria-describedby`/error ids)
+   in ForgotPasswordForm, ResetPasswordClient, AcceptInviteForm.
+3. **Coordinator integration** (shared files only): root metadata
+   in the frontend layout (title template `%s | Elite Exam Prep`,
+   description, `metadataBase` from `APP_URL` with localhost
+   fallback, openGraph + Twitter cards pointing at `/og.png`);
+   Sheet open/close durations 300/500ms → 200/200ms (Dialog was
+   already 200/150ms, in range; toasts have no repo duration
+   token — none invented); dark-mode auth-card fix (`bg-white` →
+   `bg-card`, `ring-slate-200` → `ring-border`) in the five auth
+   page wrappers Stream B reported; landing screenshot aspect
+   1280×720 → 1280×800 to match the delivered PNGs; header
+   `whitespace-nowrap` so "Sign in" no longer wraps at 375px
+   (found by the coordinator's visual read of the 375px shot).
+   New e2e landing journey (see below).
+
+### Bugs found and fixed during Phase 6 (coordinator)
+
+1. **Dark-mode auth cards stayed white.** The five auth page
+   wrappers used `bg-white … ring-slate-200` while labels/inputs
+   used dark tokens — labels near-invisible in dark mode.
+   Fixed with token classes; re-probed live (card no longer
+   `rgb(255,255,255)` in dark mode at 375px).
+2. **Sheet animations out of range.** `sheet.tsx` closed in
+   300ms and opened in 500ms; now 200ms both ways per the brief.
+3. **Header "Sign in" wrapped at 375px.** Fixed with
+   `whitespace-nowrap` + tighter mobile padding; re-probed (one
+   line, no overflow).
+4. **Screenshot aspect mismatch.** `LandingScreenshot` declared
+   1280×720 for 1280×800 PNGs; corrected to 1280×800. No squash
+   had been observed, but the declared ratio was wrong.
+
+### How it was tested (exact counts, all run)
+
+- Baseline before streams: typecheck clean, 224/224 Vitest,
+  production build passes, `/api/health` ok.
+- Per-stream: typecheck clean + 224/224 Vitest + build clean
+  for each stream (Stream A 375px/dark 2/2 with broken images —
+  assets had not landed yet; Stream B typecheck/test/build
+  clean, asset checks run).
+- Combined (coordinator, after all fixes): `npm run typecheck`
+  clean; `npm test` **224/224 across 20 files**; `npm run build`
+  clean (production build, proxy listed as Middleware; OG tags
+  verified in served HTML: absolute `og:image` URL via
+  `metadataBase`, 1200×630).
+- `npm run test:e2e`: **19/19** on `http://localhost:3000`
+  with a warm dev server (18 existing + 1 new Phase 6 landing
+  journey: hero + features + FAQ + footer visible, zero
+  `/admin` links, all four screenshots `naturalWidth > 0`,
+  Sign in → Sara signs in → Today). One journey failure during
+  development was a test-selector bug (Next.js rewrites `<Image>`
+  src to `/_next/image?url=…`); fixed by selecting on alt text.
+  E2E cleanup verified afterwards: 1 `e2e-student-*` row,
+  suspended; Demo Institute back to 3 active students.
+- Coordinator temp probes (specs deleted after running;
+  screenshots kept under
+  `~/workspace/elite-exam-prep-phase6-shots/`): visual probe
+  **1/1** (375px light + dark, no overflow, all images loaded,
+  login card not white in dark mode); header probe **1/1**.
+  The coordinator visually read the 375px landing screenshot:
+  real app screenshots render, copy honest, no overflow.
+- Asset checks: favicon magic bytes + 32×32 + served 200;
+  `og.png` 1200×630; all four landing PNGs 1280×800.
+- `npm run verify:services` with the local override: Database
+  PASS, Cloudinary SKIPPED, Brevo SKIPPED.
+- Server log across the final runs: 0 Slot errors, 0
+  QueryErrors (the one "forced client error" line is the Phase 5
+  Sentry journey's intentional error).
+- Lighthouse was NOT run (no binary in the sandbox; only the
+  Chromium headless shell) — no scores claimed, same as Phase 5.
+
+### What is NOT done / untested — whole-upgrade remainder list
+
+Carried forward honestly from Phases 3–5 plus Phase 6:
+
+- Digest catch path (one org throwing) is code-reviewed only;
+  no failing org was staged. The `/app/library` page's
+  grant-scope guard is likewise code-reviewed only — the live F2
+  probe covered the API route. Login auto-unlock after the
+  15-minute lock was not waited out (config pinned by test).
+- `canAccessOrgRow` / `canAccessOwnRow` /
+  `canStudentReadAssignment` remain unused helpers.
+  `canStudentReadAssignment` returns `true` for any
+  orgAdmin/teacher with no org/class check and must NOT be wired
+  in as-is.
+- Proxy expired-token case left as-is (JWT validation in the
+  proxy would need `jose` or hand-rolled HMAC — wrong
+  risk/benefit; layouts already redirect safely).
+- Maths symbol toolbar is 17 Tab stops (not a trap; toolbar
+  arrow-key pattern is follow-up work). `/portal/classes` list
+  has no per-class links (reachable via home card / Cmd+K).
+- Lighthouse never run; no Performance/Accessibility scores
+  claimed. 60-student heatmap load unmeasured. No real screen
+  reader was available (aria verified via DOM/live-region checks
+  only). Admin views' dark-mode/375px rendering untested
+  (Payload theme vars). Sentry not exercised (no DSN; inertness
+  proven). Onboarding dismissal + tour "seen" still
+  localStorage-only. Weakest-topic class-name join and audit
+  actor/IP NULL for Local API writes remain as logged in
+  Phase 4.
+- The `parts` field rule hides `parts` from students at the
+  Payload layer; any future server read of questions WITHOUT
+  `overrideAccess` in student context would lose part text —
+  all current reads use `overrideAccess` (verified by grep).
+- **Layout-level `force-dynamic`.** The frontend layout still
+  exports `force-dynamic`, so `/`, `/privacy` and `/terms` render
+  dynamically despite Stream A dropping the export from
+  `page.tsx`. Removing it needs a per-route audit (auth pages
+  read cookies/search params) and was deliberately left alone;
+  it costs static prerendering, not correctness.
+- Summary-page `motion-safe:duration-300` zoom animation left
+  as-is (page content, not a dialog; capping it was out of
+  scope and it does not gate navigation).
+- Screenshot honesty notes: Stream B recaptured all four shots
+  with only the Next.js dev-indicator chrome hidden via CSS;
+  app UI was not altered. The OG image carries a graphic title
+  band over the real screenshot. One extra unanswered
+  `practiceSessions` row for Sara exists from the screenshot
+  capture (seeded demo data, harmless, resumable by design).
+- Desktop widths beyond the 1200px container were not probed
+  beyond responsive construction; only 375px was probed live in
+  Phase 6 (desktop screenshots are the 1280×800 captures).
+
+### Services exercised vs code-only
+
+- Exercised: local PostgreSQL 16 only (migrate, seed, all
+  journeys, probes). Everything else is code waiting for
+  credentials: Neon (sandbox Postgres TCP blocked; migrate/seed
+  against Neon still pending on the user's machine), Cloudinary
+  (local-disk fallback), Brevo (console-log fallback; no email
+  sent), Sentry (unset; inertness proven), AI provider (unset;
+  AI buttons hidden).
+
+### Files changed (Phase 6)
+
+- Stream A (new): `src/components/landing-header.tsx`,
+  `landing-hero.tsx`, `landing-features.tsx`,
+  `landing-how-it-works.tsx`, `landing-faq.tsx`,
+  `landing-footer.tsx`, `landing-screenshot.tsx`;
+  `src/app/(frontend)/privacy/page.tsx`,
+  `src/app/(frontend)/terms/page.tsx`; edited:
+  `src/app/(frontend)/page.tsx`, metadata-only edits in
+  `login`, `forgot-password`, `reset-password`, `verify`,
+  `accept-invite` pages, `forbidden.tsx`, `not-found.tsx`.
+- Stream B (new): `public/favicon.ico` (replaced),
+  `public/og.png`, `public/landing/today.png`,
+  `practice.png`, `heatmap.png`, `overview.png`; edited:
+  `src/components/ForgotPasswordForm.tsx`,
+  `ResetPasswordClient.tsx`, `AcceptInviteForm.tsx`.
+- Coordinator-only: `src/app/(frontend)/layout.tsx` (root
+  metadata + OG/Twitter), `src/components/ui/sheet.tsx`
+  (durations), the five auth page wrappers (dark-mode cards),
+  `src/components/landing-screenshot.tsx` (aspect),
+  `src/components/landing-header.tsx` (nowrap),
+  `e2e/phase6-landing.spec.ts` (new journey), `README.md`,
+  `ITERATION_LOG.md` (this section).
+- No GitHub push, no Vercel touch, no `.env` edit, no secrets
+  printed/stored.
+
+### Demo logins (unchanged)
+
+- Sandbox super admin `admin@local.test` / `Admin1234!` (local only).
+- `manager@demo-institute.example`, `teacher@demo-institute.example`,
+  `sara@demo-institute.example`, `rivera@example.com` — password
+  `Demo1234!` for all seeded accounts.
+
+### 5-minute click-through (supervisor demo)
+
+1. Landing: open `/` → hero with the real Today screenshot →
+   feature sections → FAQ → Privacy/Terms → Sign in.
+2. Student: sign in as Sara → welcome tour → Skip → Today →
+   start a 5-question practice session (keyboard only: `1`–`4` +
+   Enter) → summary → Mistakes → Try again. Shrink to 375px: no
+   overflow.
+3. Teacher: sign in as the teacher → Needs attention → class page
+   → Heatmap tab → click a cell → Sheet → "Assign this topic" →
+   Sara sees it on Today → Sara's profile: chart (dashed mastery
+   line), sessions, mistakes, private note.
+4. Org admin: sign in as the manager → onboarding checklist →
+   Settings (seats panel) → Invites (resend/revoke) → CSV wizard
+   (1 good + 1 bad row → Preview → Send) → Audit log shows the
+   invite + class rows.
+5. Super admin: sign in at `/admin` → Overview (charts, seats,
+   expiring grants, signups) → Create organization wizard →
+   content-preview → Import questions (template → preview →
+   confirm → upsert re-run).
+6. Hardening spot-checks: `/api/health` returns ok; wrong password
+   5 times locks the account for 15 minutes; a student opening
+   `/api/questions` directly never sees an answer key, including
+   inside multi-part `parts`.
+
+### What remains outside the sandbox (user-side checklist)
+
+The six-phase upgrade is complete and verified locally. Nothing
+further can be finished from the sandbox. Before the pilot, the
+user must:
+
+1. **Migrate + seed against Neon from their own machine**
+   (`npm run migrate`, then `npm run seed`, with their Neon
+   `DATABASE_URI` in the local `.env`) — until then the live site
+   reaches Neon but has no tables and login cannot work. If they
+   ran migrate/seed against the pre-upgrade schema, run
+   `npm run migrate` again so migrations `20261207_214245` and
+   `20261207_224219` apply.
+2. **Push the final code to GitHub** (`pakzin/eliteexamprep`) —
+   needs the user's approval for that specific push; the sandbox
+   tree and GitHub history have diverged, so compare before
+   pushing. Then Vercel redeploys automatically.
+3. **Add Cloudinary + Brevo credentials** (Vercel env vars)
+   before the real pilot — uploads do not persist on Vercel's
+   local disk and invite/reset emails will not send without
+   Brevo.
+4. **Change the demo passwords** (`Demo1234!`) before any real
+   use, and rotate the Vercel `PAYLOAD_SECRET`/`CRON_SECRET` if
+   they were ever shared.
+5. Optional, later: Sentry DSN, AI provider key (AI hints stay
+   hidden until one is set), real GitHub curriculum repo URL for
+   the seed import.
+
+End of the six-phase upgrade. Everything builds, typechecks, and
+passes: 224/224 Vitest across 20 files, 19/19 Playwright journeys,
+production build clean.

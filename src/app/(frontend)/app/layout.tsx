@@ -1,21 +1,31 @@
 import { redirect } from 'next/navigation'
-import { MobileNav } from '@/components/MobileNav'
-import { SignOutButton } from '@/components/SignOutButton'
+import { AppShell, type PaletteItem, type ShellNavItem, type ShellNotification } from '@/components/app/AppShell'
+import { WelcomeTourGate } from '@/components/account-welcome-tour'
 import { getSessionUser, logoUrl } from '@/lib/auth'
+import { formatDate } from '@/lib/format-date'
 import { getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
+import { dueReviewCount } from '@/lib/sessions'
+import { idOf } from '@/lib/access-rules'
 
 export const dynamic = 'force-dynamic'
 
+const NAV: ShellNavItem[] = [
+  { href: '/app', label: 'Today', icon: 'home' },
+  { href: '/app/practice/new', label: 'Practice', icon: 'practice' },
+  { href: '/app/library', label: 'Library', icon: 'library' },
+  { href: '/app/study', label: 'Study', icon: 'study' },
+  { href: '/app/mistakes', label: 'Mistakes', icon: 'mistakes' },
+  { href: '/app/bookmarks', label: 'Bookmarks', icon: 'bookmarks' },
+  { href: '/app/profile', label: 'Profile', icon: 'profile' },
+]
 
-const NAV = [
-  { href: '/app', label: 'Dashboard' },
-  { href: '/app/practice/new', label: 'Practice' },
-  { href: '/app/mistakes', label: 'Mistake log' },
-  { href: '/app/library', label: 'Resource library' },
-  { href: '/app/study', label: 'Study library' },
-  { href: '/app/bookmarks', label: 'Bookmarks' },
-  { href: '/app/profile', label: 'Profile' },
+const BOTTOM_NAV: ShellNavItem[] = [
+  { href: '/app', label: 'Today', icon: 'home' },
+  { href: '/app/practice/new', label: 'Practice', icon: 'practice' },
+  { href: '/app/library', label: 'Library', icon: 'library' },
+  { href: '/app/mistakes', label: 'Mistakes', icon: 'mistakes' },
+  { href: '/app/profile', label: 'Profile', icon: 'profile' },
 ]
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
@@ -23,39 +33,110 @@ export default async function StudentLayout({ children }: { children: React.Reac
   if (!user) redirect('/login?next=/app')
   if (user.role !== 'student') redirect(user.role === 'superAdmin' ? '/admin' : '/portal')
   const logo = logoUrl(user.organization)
-  // Expired / not-yet-started grants block the student app with a
-  // friendly message instead of an empty library.
   const payload = await getPayloadClient()
   const grants = user.organizationId ? await getLiveGrants(payload, user.organizationId) : []
   const grantBlocked = grants.length === 0
 
+  const notifications: ShellNotification[] = []
+  const palette: PaletteItem[] = NAV.map((n) => ({
+    id: `nav-${n.href}`,
+    label: n.label,
+    href: n.href,
+    group: 'Navigation',
+  }))
+
+  if (!grantBlocked && user.organizationId) {
+    const due = await dueReviewCount(payload, user.id)
+    if (due > 0) {
+      notifications.push({
+        id: 'reviews',
+        title: `${due} review${due === 1 ? '' : 's'} due`,
+        detail: 'Spaced review keeps what you got wrong fresh.',
+        href: '/app/practice/new',
+      })
+    }
+    const classes: any[] = (
+      await payload.find({
+        collection: 'classes',
+        where: { and: [{ organization: { equals: user.organizationId } }, { students: { contains: user.id } }] },
+        limit: 20,
+        depth: 0,
+        overrideAccess: true,
+      })
+    ).docs
+    if (classes.length > 0) {
+      const classIds = classes.map((c) => String(c.id))
+      const assignments: any[] = (
+        await payload.find({
+          collection: 'assignments',
+          where: { and: [{ class: { in: classIds } }, { status: { equals: 'active' } }] },
+          sort: 'dueAt',
+          limit: 20,
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).docs
+      const upcoming = assignments.filter((a) => a.dueAt && new Date(a.dueAt).getTime() >= Date.now())
+      if (upcoming.length > 0) {
+        const nearest = upcoming[0]
+        notifications.push({
+          id: 'assignments',
+          title: `${upcoming.length} assignment${upcoming.length === 1 ? '' : 's'} from your teacher`,
+          detail: `Nearest due ${formatDate(nearest.dueAt)}: ${nearest.title}`,
+          href: '/app',
+        })
+      }
+    }
+    // Cmd+K topics, limited to subjects with a live grant.
+    const subjectIds = [...new Set(grants.map((g) => g.subjectId))]
+    if (subjectIds.length > 0) {
+      const topics: any[] = (
+        await payload.find({
+          collection: 'topics',
+          where: { subject: { in: subjectIds } },
+          limit: 100,
+          depth: 1,
+          overrideAccess: true,
+        })
+      ).docs
+      for (const t of topics) {
+        palette.push({
+          id: `topic-${String(t.id)}`,
+          label: `Practise ${t.name ?? 'topic'}`,
+          href: `/app/practice/new?topics=${encodeURIComponent(String(t.id))}`,
+          group: 'Topics',
+          keywords: typeof t.subject === 'object' ? (t.subject?.name ?? '') : '',
+        })
+      }
+    }
+  }
+
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="w-full shrink-0 bg-slate-900 px-4 py-6 text-white md:w-60">
-        <div className="flex items-center gap-3">
-          {logo && <img src={logo} alt="" className="h-10 w-10 rounded bg-white object-contain" />}
-          <div>
-            <p className="font-semibold leading-tight">{user.organization?.name ?? 'Elite Exam Prep'}</p>
-            <p className="text-xs text-slate-400">Student app</p>
-          </div>
+    <AppShell
+      nav={NAV}
+      bottomNav={BOTTOM_NAV}
+      variant="student"
+      orgName={user.organization?.name ?? 'Elite Exam Prep'}
+      orgSubtitle="Student app"
+      logoUrl={logo}
+      userName={user.name}
+      userEmail={user.email}
+      notifications={notifications}
+      paletteItems={palette}
+      profileHref="/app/profile"
+    >
+      <WelcomeTourGate userId={user.id} role={user.role} userName={user.name} />
+      {grantBlocked ? (
+        <div className="max-w-xl rounded-xl border bg-card p-5">
+          <h1 className="text-2xl font-bold">Your exam access has ended</h1>
+          <p className="text-muted-foreground mt-2 text-sm">
+            Your organization does not have live exam access right now — the grant may have expired or not started
+            yet. Your past attempts and progress are kept. Please contact your teacher to renew access.
+          </p>
         </div>
-        <MobileNav items={NAV} />
-        <p className="mt-4 text-xs text-slate-400 md:mt-8">Signed in as {user.name} ({user.email})</p>
-        <div className="mt-2"><SignOutButton /></div>
-      </aside>
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-6 md:py-8">
-        {grantBlocked ? (
-          <div className="max-w-xl rounded-lg bg-white p-5 ring-1 ring-slate-200">
-            <h1 className="text-2xl font-bold">Your exam access has ended</h1>
-            <p className="mt-2 text-slate-600">
-              Your organization does not have live exam access right now — the grant may have expired or not
-              started yet. Your past attempts and progress are kept. Please contact your teacher to renew access.
-            </p>
-          </div>
-        ) : (
-          children
-        )}
-      </main>
-    </div>
+      ) : (
+        children
+      )}
+    </AppShell>
   )
 }

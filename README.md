@@ -38,7 +38,12 @@ Super admin (us)
   not linked from the landing page, the portal, or the student app, and only
   `superAdmin` accounts may load it (enforced by `access.admin` on the users
   collection; other roles are redirected to the admin login). Super admins
-  are kept out of `/portal` and `/app` the same way.
+  are kept out of `/portal` and `/app` the same way. A
+  create-organization wizard at `/admin/create-organization` walks
+  through details → first orgAdmin invite → exam access → review, and
+  a read-only Preview as student view at `/admin/content-preview`
+  shows unpublished content exactly as students will see it (answer
+  keys hidden).
 - **Institute / teacher — `/portal`**: branded with the organization's logo and
   name; shows exam access with seats used and expiry; institutes invite
   teachers and assign them to classes (the Teachers section is hidden for
@@ -47,6 +52,9 @@ Super admin (us)
   class progress with attempts, accuracy and topic mastery, filterable by
   class and topic, with CSV export; a read-only **Study content** list of the
   published lectures, notes, quizzes and papers the organization has access to.
+  OrgAdmins manage invites at `/portal/invites` (pending/accepted/expired,
+  resend, revoke) and see organization settings, the onboarding checklist and
+  the seats panel at `/portal/settings`.
 - **Student app — `/app`**: accept an invite (set a password) → dashboard
   (exam countdown, recent attempts, topic mastery, study progress), resource library (filters
   in the URL, paginated, bookmarks), practice (KaTeX question, hints one at a
@@ -55,13 +63,25 @@ Super admin (us)
   be marked complete; quizzes are graded on the server with explanations after
   submission), bookmarks and a profile page (name, exam date).
 
+## Landing page
+
+The public landing page at `/` (hero, feature sections, How it works, FAQ,
+footer, plus `/privacy` and `/terms`) uses screenshots captured from the
+running app with seeded demo data — no mock images and no invented numbers.
+It links only to Sign in and to the institute section; the super-admin panel
+is deliberately not linked from it. Per-route titles come from `metadata`
+exports (title template in the frontend layout), and the Open Graph image is
+`public/og.png` (1200×630, built from the real Today screenshot) with the
+favicon served as a valid ICO from `public/favicon.ico`.
+
 ## Study content (super-admin authored and published)
 
 Lectures (video + transcript), notes, MCQ quizzes and structured past papers,
 in the versioned JSON format `elite-exam-prep/learning-content` v1
 (`src/lib/learning-content.ts`, adapted from the LMS frontend prototype;
 Zod v3). The super admin authors and publishes everything — there is no
-teacher-authoring or review step:
+teacher authoring. Content moves draft → in review → published, and
+only published items reach students:
 
 - **Authoring** happens only in `/admin`: the `learningContents` collection
   (validated JSON document; the hook resolves subject/lecture/topic from the
@@ -131,10 +151,14 @@ teacher-authoring or review step:
   Monday 08:00 Asia/Karachi — see `vercel.json`; protected by the
   `CRON_SECRET` bearer token) emails each teacher/orgAdmin the class's
   activity, at-risk students and overdue assignments. Without Brevo it
-  logs instead of sending, like other emails.
-- **Audit log** (`/portal/audit`, org-scoped; super admins see all in
-  `/admin`): grant/invite/user/class/content-publish events written from
-  Payload hooks, with before/after diffs.
+  logs instead of sending, like other emails. A failing organization
+  does not abort the run: its failure is recorded (`digestsFailed`)
+  and the remaining organizations still get their digests.
+- **Audit log** (`/portal/audit`, orgAdmin-only and org-scoped; super admins see all in
+  `/admin`): grant/invite/user/class/organization/content-publish events written from
+  Payload hooks, with before/after diffs. The `organization.deleted` entry
+  carries no organization reference (the row is gone) but keeps the
+  organization id as its target.
 
 ## Security & reliability
 
@@ -159,6 +183,31 @@ teacher-authoring or review step:
   no key the buttons are hidden and the UI says AI hints are not part of
   this preview. The provider was not exercised in this workspace (no key).
 
+## Design system and app shell
+
+- **Components**: shadcn/ui primitives (Radix) copied into `src/components/ui`
+  plus lucide-react icons, with app-level components in `src/components/app`
+  (`PageHeader`, `StatCard`, `EmptyState`/`ErrorState`, `MasteryBadge`,
+  `ScoreRing`, `TopicTile`, `DataTable` with search, sort, filter, pagination
+  and CSV export). Forms use react-hook-form with `zodResolver`, reusing the
+  schemas in `src/lib/validation.ts`. Toasts come from sonner (`<Toaster />`
+  in the frontend layout).
+- **Tokens** (`src/app/globals.css`): indigo 600 primary, slate neutrals,
+  emerald/amber/rose for success/warning/danger, 8px control radius, 12px
+  card radius, Inter via `next/font`, type sizes 12/14/16/20/24/32 only,
+  tabular numerals (`.tnum`) for scores, timers and tables. Dark mode uses
+  the same tokens (`.dark` class) with a toggle in the user menu that
+  respects the system preference.
+- **App shell** (`src/components/app/AppShell.tsx`, shared by `/app` and
+  `/portal`): collapsible icon sidebar, sticky top bar with Cmd+K search
+  (topics, students, classes, pages), a notifications bell and a user menu
+  (profile, theme, sign out). Below 768px students get a bottom tab bar and
+  the portal gets a menu Sheet. Content max width is about 1200px.
+- **States**: `loading.tsx` skeletons and `error.tsx` pages in `/app` and
+  `/portal`, plus friendly not-found and forbidden pages.
+- **Dates**: only `src/lib/format-date.ts` — "5 Apr 2027" and
+  "5 Apr 2027, 17:13" (Asia/Karachi default, per-user timezone if set).
+
 ## Tech stack
 
 - **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4**
@@ -176,7 +225,8 @@ teacher-authoring or review step:
   access-expiry warnings) via `@payloadcms/email-nodemailer` on Brevo SMTP
   (`smtp-relay.brevo.com:587`). See [Brevo](#brevo).
 - **KaTeX** for maths, **Zod** for custom API input validation, **math.js**
-  for algebraic marking.
+  for algebraic marking, **shadcn/ui + Radix + lucide-react + sonner** for the
+  design system, **react-hook-form** for forms, **Recharts** for charts.
 
 ## Getting started — run it locally first
 
@@ -364,6 +414,9 @@ in `src/lib/access-rules.ts` (unit-tested in `tests/access-rules.test.ts`):
   and creates only their own bookmarks and attempts.
 - `correctAnswer` and `workedSolution` are hidden from students by
   field-level access and revealed only by the marking route, after submission.
+  The multi-part `parts` field carries per-part answers and has the same
+  student-hiding rule. The library topic filter is confined to topics covered
+  by the student's live grants — an ungranted topic yields no rows.
 - A suspended organization or an expired grant removes access to content;
   history (attempts, mastery) is kept.
 - **Seat limit:** new student invites/activations are blocked once an
@@ -483,5 +536,3 @@ once against your own Neon project before first use.
 AI mistake analysis, exam simulation, heatmap, revision planner, mock exam
 builder, video, gamification, formula sheets, voice tutor, offline mode,
 payments.
-#   e l i t e e x a m p r e p  
- 

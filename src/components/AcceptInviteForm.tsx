@@ -1,60 +1,100 @@
 'use client'
 
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React from 'react'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+
+const formSchema = z.object({
+  name: z.string().min(1, 'Enter your full name.').max(100),
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
+})
+type FormValues = z.infer<typeof formSchema>
 
 export function AcceptInviteForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const email = searchParams.get('email') ?? ''
-  const [name, setName] = React.useState('')
-  const [password, setPassword] = React.useState('')
-  const [error, setError] = React.useState<string | null>(null)
-  const [busy, setBusy] = React.useState(false)
+  const [serverError, setServerError] = React.useState<string | null>(null)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({ resolver: zodResolver(formSchema) })
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setBusy(true)
+  async function onSubmit(values: FormValues) {
+    setServerError(null)
     try {
       const res = await fetch('/api/app/invites/accept', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, email, name, password }),
+        body: JSON.stringify({ token, email, name: values.name, password: values.password }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error ?? 'Could not accept this invite.')
+        setServerError(data.error ?? 'Could not accept this invite.')
         return
       }
       router.push('/login?next=/app')
     } catch {
-      setError('Could not reach the server.')
-    } finally {
-      setBusy(false)
+      setServerError('Could not reach the server.')
     }
   }
 
   if (!token || !email) {
-    return <p className="text-sm text-red-600">This invite link is incomplete. Use the full link from your invitation email.</p>
+    return <p className="text-destructive text-sm">This invite link is incomplete. Use the full link from your invitation email.</p>
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <p className="text-sm text-slate-600">Accepting the invite for <strong>{email}</strong>. Set your name and password to continue.</p>
-      <div>
-        <label htmlFor="name" className="block text-sm font-medium">Full name</label>
-        <input id="name" required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <p className="text-muted-foreground text-sm">
+        Accepting the invite for <strong>{email}</strong>. Set your name and password to continue.
+      </p>
+      <div className="space-y-2">
+        <Label htmlFor="name">Full name</Label>
+        <Input
+          id="name"
+          autoComplete="name"
+          aria-invalid={!!errors.name}
+          aria-describedby={errors.name ? 'name-error' : undefined}
+          {...register('name')}
+        />
+        {errors.name && (
+          <p id="name-error" className="text-destructive text-sm" role="alert">
+            {errors.name.message}
+          </p>
+        )}
       </div>
-      <div>
-        <label htmlFor="password" className="block text-sm font-medium">Password (at least 8 characters)</label>
-        <input id="password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-md bg-white px-3 py-2 ring-1 ring-slate-300" />
+      <div className="space-y-2">
+        <Label htmlFor="password">Password (at least 8 characters)</Label>
+        <Input
+          id="password"
+          type="password"
+          autoComplete="new-password"
+          aria-invalid={!!errors.password}
+          aria-describedby={errors.password ? 'password-error' : undefined}
+          {...register('password')}
+        />
+        {errors.password && (
+          <p id="password-error" className="text-destructive text-sm" role="alert">
+            {errors.password.message}
+          </p>
+        )}
       </div>
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      <button type="submit" disabled={busy} className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:opacity-50">
-        {busy ? 'Accepting…' : 'Accept invite and set password'}
-      </button>
+      {serverError && (
+        <p className="text-destructive text-sm" role="alert">
+          {serverError}
+        </p>
+      )}
+      <Button type="submit" loading={isSubmitting} className="w-full">
+        Accept invite and set password
+      </Button>
     </form>
   )
 }

@@ -12,7 +12,55 @@ export interface SessionAnswer {
   correctAnswer?: string
   correctAnswers?: string[]
   workedSolution?: string | null
+  /** How many hints the student revealed before answering. */
+  hintsUsed?: number
   perPart?: { isCorrect: boolean; marksAwarded: number; maxMarks: number; correctAnswer: string; workedSolution?: string | null }[]
+}
+
+export interface QuestionImage {
+  url: string
+  alt: string
+}
+
+/**
+ * Normalize a question's attached media (depth-2 Payload docs, or
+ * the already-flattened `{ url, alt }` shape) into the diagram list
+ * the question screen renders. Entries without a usable URL are
+ * dropped; Cloudinary URLs and local `/api/media/...` URLs pass
+ * through unchanged.
+ */
+export function normalizeQuestionImages(images: unknown): QuestionImage[] {
+  if (!Array.isArray(images)) return []
+  const out: QuestionImage[] = []
+  for (const img of images) {
+    if (!img || typeof img !== 'object') continue
+    const record = img as Record<string, unknown>
+    const rawUrl =
+      typeof record.cloudinarySecureUrl === 'string' && record.cloudinarySecureUrl
+        ? record.cloudinarySecureUrl
+        : typeof record.url === 'string'
+          ? record.url
+          : null
+    if (!rawUrl) continue
+    // Payload's local storage returns an absolute same-app URL
+    // (http://localhost:3000/api/media/file/...) which next/image
+    // rejects as an unconfigured host. Same-app media paths are
+    // always safe to serve relatively; remote hosts (Cloudinary)
+    // pass through untouched.
+    out.push({ url: toRelativeMediaUrl(rawUrl), alt: typeof record.alt === 'string' ? record.alt : '' })
+  }
+  return out
+}
+
+/** Absolute same-app media URLs become relative paths; anything else passes through. */
+export function toRelativeMediaUrl(url: string): string {
+  try {
+    const parsed = new URL(url)
+    if (parsed.pathname.startsWith('/api/media/')) return `${parsed.pathname}${parsed.search}`
+  } catch {
+    // Not an absolute URL — already relative.
+  }
+  return url
 }
 
 export function parseSessionAnswers(raw: unknown): SessionAnswer[] {

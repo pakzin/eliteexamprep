@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ArrowRight, CheckCircle2, ListChecks } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { getSessionUser } from '@/lib/auth'
 import { getPayloadClient } from '@/lib/payload'
@@ -7,6 +8,15 @@ import { formatDateTime } from '@/lib/format-date'
 import { parseSessionAnswers } from '@/lib/sessions'
 import { MathText } from '@/components/MathText'
 import { StartSessionButton } from '@/components/StartSessionButton'
+import { PageHeader } from '@/components/app/PageHeader'
+import { ScoreRing } from '@/components/app/ScoreRing'
+import { EmptyState } from '@/components/app/States'
+import { MasteryBadge } from '@/components/MasteryBadge'
+import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+import type { MasteryLabel } from '@/lib/mastery'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +36,6 @@ export default async function SessionSummaryPage({ params }: { params: Promise<{
     const q: any = await payload.findByID({ collection: 'questions', id: qid, depth: 1, overrideAccess: true }).catch(() => null)
     if (q) questions.push(q)
   }
-  const byId = new Map(questions.map((q) => [String(q.id), q]))
   const answers = parseSessionAnswers(session.answers)
   const answerByQuestion = new Map(answers.map((a) => [a.questionId, a]))
 
@@ -36,6 +45,8 @@ export default async function SessionSummaryPage({ params }: { params: Promise<{
   const minutes = Math.floor(seconds / 60)
   const score = session.score ?? answers.reduce((n, a) => n + a.marksAwarded, 0)
   const maxScore = session.maxScore ?? answers.reduce((n, a) => n + a.maxMarks, 0)
+  const percent = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0
+  const fullyCorrect = answers.filter((a) => a.isCorrect).length
 
   // Accuracy per topic.
   const perTopic = new Map<string, { name: string; correct: number; total: number; marks: number; maxMarks: number }>()
@@ -80,84 +91,133 @@ export default async function SessionSummaryPage({ params }: { params: Promise<{
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold">Session summary</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        {typeof session.subject === 'object' ? session.subject?.name : ''} · {session.mode} · started {formatDateTime(session.startedAt)}
-        {session.completedAt ? ` · finished ${formatDateTime(session.completedAt)}` : ''}
-      </p>
+      <PageHeader
+        title="Session summary"
+        description={`${typeof session.subject === 'object' ? session.subject?.name : ''} · ${session.mode} · started ${formatDateTime(session.startedAt)}${session.completedAt ? ` · finished ${formatDateTime(session.completedAt)}` : ''}`}
+        breadcrumbs={[
+          { label: 'Today', href: '/app' },
+          { label: 'Session summary' },
+        ]}
+      />
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
-          <p className="text-2xl font-bold">
-            {score} / {maxScore}
-          </p>
-          <p className="text-sm text-slate-500">Score (marks)</p>
-        </div>
-        <div className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
-          <p className="text-2xl font-bold">
-            {minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`}
-          </p>
-          <p className="text-sm text-slate-500">Time taken</p>
-        </div>
-        <div className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
-          <p className="text-2xl font-bold">
-            {answers.length === 0 ? '—' : `${Math.round((answers.filter((a) => a.isCorrect).length / answers.length) * 100)}%`}
-          </p>
-          <p className="text-sm text-slate-500">Questions fully correct</p>
-        </div>
-      </div>
+      {/* Score ring with a reduced-motion-safe entrance: the pop
+          animation only runs when the user has not asked for reduced
+          motion (motion-safe variant). */}
+      <Card>
+        <CardContent className="flex flex-col items-center gap-4 py-6 sm:flex-row sm:justify-around">
+          <div className="motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:duration-300">
+            <ScoreRing percentage={percent} label="Marks scored" />
+          </div>
+          <div className="grid w-full max-w-xs grid-cols-3 gap-3 text-center sm:w-auto sm:flex-1">
+            <div>
+              <p className="text-2xl font-bold tnum">
+                {score} / {maxScore}
+              </p>
+              <p className="text-muted-foreground text-xs">Score (marks)</p>
+            </div>
+            <div>
+              <p className="text-2xl font-bold tnum">{minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`}</p>
+              <p className="text-muted-foreground text-xs">Time taken</p>
+            </div>
+            <div>
+              <p className="text-2xl font-bold tnum">
+                {fullyCorrect} / {answers.length}
+              </p>
+              <p className="text-muted-foreground text-xs">Fully correct</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+      {percent >= 75 && (
+        <p className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2 className="size-4" aria-hidden="true" /> Great session — 75% or more of the marks.
+        </p>
+      )}
 
-      <section className="mt-8">
+      <section className="mt-8" aria-label="Accuracy per topic">
         <h2 className="text-lg font-semibold">Accuracy per topic</h2>
         <ul className="mt-3 space-y-2">
           {[...perTopic.values()].map((t) => (
-            <li key={t.name} className="rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200">
-              <span className="font-medium">{t.name}</span> · {t.correct} of {t.total} correct · {t.marks} / {t.maxMarks} marks
+            <li key={t.name}>
+              <Card>
+                <CardContent className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{t.name}</span>
+                  <span className="text-muted-foreground text-sm tnum">
+                    {t.correct} of {t.total} correct · {t.marks} / {t.maxMarks} marks
+                  </span>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="mt-8">
+      <section className="mt-8" aria-label="Mastery change">
         <h2 className="text-lg font-semibold">Mastery change</h2>
         {masteryRows.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No mastery data yet.</p>
+          <div className="mt-3">
+            <EmptyState icon={ListChecks} title="No mastery data yet" description="Mastery appears after your first few attempts on a topic." />
+          </div>
         ) : (
           <ul className="mt-3 space-y-2">
             {masteryRows.map((row) => (
-              <li key={row.topicId} className="rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200 text-sm">
-                <span className="font-medium">{row.name}</span>:{' '}
-                {row.before?.mastery === null || row.before === null
-                  ? 'no data'
-                  : `${Math.round((row.before.mastery ?? 0) * 100)}% (${row.before.label})`}{' '}
-                →{' '}
-                {row.after?.mastery === null || row.after === null
-                  ? 'no data'
-                  : `${Math.round((row.after.mastery ?? 0) * 100)}% (${row.after.label})`}
+              <li key={row.topicId}>
+                <Card>
+                  <CardContent className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium">{row.name}</span>
+                    {row.before?.mastery === null || row.before === null ? (
+                      <span className="text-muted-foreground">no data</span>
+                    ) : (
+                      <>
+                        <span className="tnum">{Math.round((row.before.mastery ?? 0) * 100)}%</span>
+                        <MasteryBadge label={(row.before.label ?? 'Insufficient data') as MasteryLabel} />
+                      </>
+                    )}
+                    <ArrowRight className="text-muted-foreground size-4" aria-hidden="true" />
+                    {row.after?.mastery === null || row.after === null ? (
+                      <span className="text-muted-foreground">no data</span>
+                    ) : (
+                      <>
+                        <span className="tnum">{Math.round((row.after.mastery ?? 0) * 100)}%</span>
+                        <MasteryBadge label={(row.after.label ?? 'Insufficient data') as MasteryLabel} />
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <section className="mt-8">
+      <section className="mt-8" aria-label="Questions to review">
         <h2 className="text-lg font-semibold">Questions to review</h2>
         {wrong.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No wrong questions — well done.</p>
+          <div className="mt-3">
+            <EmptyState
+              icon={CheckCircle2}
+              title="No wrong questions"
+              description="Every question in this session was fully correct. Well done."
+            />
+          </div>
         ) : (
           <ul className="mt-3 space-y-2">
             {wrong.map((q) => (
-              <li key={String(q.id)} className="rounded-lg bg-white px-4 py-3 ring-1 ring-slate-200">
-                <MathText text={q.text} />
-                <p className="mt-2 text-sm">
-                  <Link href={`/app/mistakes#${String(q.id)}`} className="text-indigo-600 underline">
-                    See the worked solution in your mistake log
-                  </Link>{' '}
-                  ·{' '}
-                  <Link href={`/app/practice/${String(q.id)}`} className="text-indigo-600 underline">
-                    Try it again
-                  </Link>
-                </p>
+              <li key={String(q.id)}>
+                <Card>
+                  <CardContent>
+                    <MathText text={q.text} />
+                    <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                      <Badge variant="destructive">Needs review</Badge>
+                      <Link href={`/app/mistakes#${String(q.id)}`} className="text-indigo-600 underline dark:text-indigo-400">
+                        See the worked solution in your mistake log
+                      </Link>
+                      <Link href={`/app/practice/${String(q.id)}`} className="text-indigo-600 underline dark:text-indigo-400">
+                        Try it again
+                      </Link>
+                    </p>
+                  </CardContent>
+                </Card>
               </li>
             ))}
           </ul>
@@ -168,8 +228,8 @@ export default async function SessionSummaryPage({ params }: { params: Promise<{
         {weakest && subjectId && (
           <StartSessionButton subjectId={subjectId} topicIds={[weakest.topicId]} length={10} label={`Practise weakest topic: ${weakest.name}`} />
         )}
-        <Link href="/app" className="inline-block min-h-[44px] rounded-md bg-white px-4 py-2 ring-1 ring-slate-300">
-          Back to dashboard
+        <Link href="/app" className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11')}>
+          Back to Today
         </Link>
       </div>
     </div>

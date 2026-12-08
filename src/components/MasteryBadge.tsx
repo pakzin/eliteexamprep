@@ -1,9 +1,15 @@
-import { MASTERY_STYLES, type MasteryLabel } from '@/lib/mastery'
+import type { MasteryLabel } from '@/lib/mastery'
+import { Badge } from '@/components/ui/badge'
 
+/** Mastery badge: colour AND a text label, always. Grey = not enough data. */
 export function MasteryBadge({ label }: { label: MasteryLabel }) {
-  return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${MASTERY_STYLES[label]}`}>
-      {label}
-    </span>
-  )
+  const variant =
+    label === 'Secure'
+      ? 'success'
+      : label === 'Developing'
+        ? 'warning'
+        : label === 'Weak'
+          ? 'destructive'
+          : 'secondary'
+  return <Badge variant={variant}>{label}</Badge>
 }

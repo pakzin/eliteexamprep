@@ -27,9 +27,13 @@ async function runDigest() {
   const orgs: any[] = (await payload.find({ collection: 'organizations', limit: 200, depth: 0, overrideAccess: true })).docs
   let sent = 0
   let skipped = 0
+  let failed = 0
   const perOrg: { org: string; recipients: number; sent: boolean }[] = []
 
+  // Per-org isolation (Phase 5): one failing org must not abort
+  // the whole run. Failures are recorded and reported.
   for (const org of orgs) {
+    try {
     const orgId = String(org.id)
     const report = await loadPortalReport(payload, { organizationId: orgId, now })
     const studentIds = report.students.map((s) => s.id)
@@ -84,8 +88,13 @@ async function runDigest() {
     if (orgSent) sent += 1
     else skipped += 1
     perOrg.push({ org: org.name, recipients: recipients.length, sent: orgSent })
+    } catch (e) {
+      failed += 1
+      perOrg.push({ org: org.name, recipients: 0, sent: false })
+      console.error('[weekly-digest] Failed for org', org.name, e instanceof Error ? e.message : e)
+    }
   }
-  return { orgs: perOrg, digestsSent: sent, digestsSkippedNoEmail: skipped, weekLabel }
+  return { orgs: perOrg, digestsSent: sent, digestsSkippedNoEmail: skipped, digestsFailed: failed, weekLabel }
 }
 
 export async function GET(request: NextRequest) {

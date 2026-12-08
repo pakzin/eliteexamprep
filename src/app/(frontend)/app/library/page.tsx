@@ -1,18 +1,26 @@
 import Link from 'next/link'
+import { CheckCircle2, Library } from 'lucide-react'
 import { BookmarkButton } from '@/components/BookmarkButton'
 import { MathText } from '@/components/MathText'
 import { getSessionUser } from '@/lib/auth'
 import { getAccessibleTopicIds, getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
 import { idOf } from '@/lib/access-rules'
+import { PageHeader } from '@/components/app/PageHeader'
+import { EmptyState } from '@/components/app/States'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
-
 
 export default async function LibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ board?: string; topic?: string; year?: string; difficulty?: string; page?: string }>
+  searchParams: Promise<{ q?: string; board?: string; topic?: string; year?: string; difficulty?: string; page?: string }>
 }) {
   const params = await searchParams
   const user = await getSessionUser()
@@ -29,22 +37,40 @@ export default async function LibraryPage({
     await payload.find({ collection: 'bookmarks', where: { user: { equals: user.id } }, limit: 500, depth: 0, overrideAccess: true })
   ).docs
   const bookmarkedIds = new Set(bookmarked.map((b) => idOf(b.question)))
+  // Completed ticks: questions the student has answered correctly
+  // at least once.
+  const attempts: any[] = (
+    await payload.find({
+      collection: 'attempts',
+      where: { and: [{ user: { equals: user.id } }, { isCorrect: { equals: true } }] },
+      limit: 1000,
+      depth: 0,
+      overrideAccess: true,
+    })
+  ).docs
+  const completedIds = new Set(attempts.map((a) => idOf(a.question)))
 
   const page = Math.max(1, Number(params.page ?? 1) || 1)
   const where: Record<string, unknown> = { isActive: { equals: true } }
   if (topicIds.length === 0) {
     return (
       <div>
-        <h1 className="text-2xl font-bold">Resource library</h1>
-        <p className="mt-2 text-slate-600">Your organization has no active exam access right now. Ask your teacher or institute manager.</p>
+        <PageHeader title="Resource library" description="Your organization has no active exam access right now. Ask your teacher or institute manager." />
+        <EmptyState icon={Library} title="No exam access" description="Questions appear here once your organization has live exam access." />
       </div>
     )
   }
   where.topic = { in: topicIds }
-  if (params.topic) where.topic = { equals: params.topic }
+  // Same guard as the questions API route: a topic filter outside
+  // the grant scope must not replace the grant-scoped clause
+  // (Phase 5). The topic dropdown only offers granted topics, so
+  // this only bites hand-crafted URLs.
+  if (params.topic && topicIds.includes(params.topic)) where.topic = { equals: params.topic }
   if (params.difficulty) where.difficulty = { equals: params.difficulty }
   if (params.year) where.year = { equals: Number(params.year) }
   if (params.board) where.board = { equals: params.board }
+  const query = (params.q ?? '').trim()
+  if (query) where.text = { contains: query }
 
   const res: any = await payload.find({
     collection: 'questions',
@@ -57,6 +83,7 @@ export default async function LibraryPage({
 
   const pageLink = (p: number) => {
     const sp = new URLSearchParams()
+    if (query) sp.set('q', query)
     if (params.board) sp.set('board', params.board)
     if (params.topic) sp.set('topic', params.topic)
     if (params.year) sp.set('year', params.year)
@@ -65,77 +92,140 @@ export default async function LibraryPage({
     return `/app/library?${sp.toString()}`
   }
   const years = [...new Set(res.docs.map((d: any) => d.year).filter((y: unknown) => typeof y === 'number'))].sort((a, b) => Number(b) - Number(a))
+  const selectClass =
+    'border-input bg-background flex h-11 rounded-md border px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">Resource library</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Only exams your organization has access to are shown
-        {grants.map((g) => g.subjectName).filter(Boolean).join(', ') && `: ${[...new Set(grants.map((g) => g.subjectName))].join(', ')}`}.
-      </p>
+      <PageHeader
+        title="Resource library"
+        description={`Only exams your organization has access to are shown${[...new Set(grants.map((g) => g.subjectName))].filter(Boolean).join(', ') ? `: ${[...new Set(grants.map((g) => g.subjectName))].join(', ')}` : ''}.`}
+        breadcrumbs={[
+          { label: 'Today', href: '/app' },
+          { label: 'Resource library' },
+        ]}
+      />
 
-      <form method="get" className="mt-6 flex flex-wrap gap-3">
-        <label className="text-sm">
-          Board{' '}
-          <select name="board" defaultValue={params.board ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor="library-q">Search</Label>
+          <Input id="library-q" name="q" defaultValue={query} placeholder="Search question text…" className="w-64" />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="library-board">Board</Label>
+          <select id="library-board" name="board" defaultValue={params.board ?? ''} className={selectClass}>
             <option value="">All boards</option>
             {boards.map((b) => (
-              <option key={String(b.id)} value={String(b.id)}>{b.name}</option>
+              <option key={String(b.id)} value={String(b.id)}>
+                {b.name}
+              </option>
             ))}
           </select>
-        </label>
-        <label className="text-sm">
-          Topic{' '}
-          <select name="topic" defaultValue={params.topic ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="library-topic">Topic</Label>
+          <select id="library-topic" name="topic" defaultValue={params.topic ?? ''} className={selectClass}>
             <option value="">All topics</option>
             {topics.map((t) => (
-              <option key={String(t.id)} value={String(t.id)}>{t.name}</option>
+              <option key={String(t.id)} value={String(t.id)}>
+                {t.name}
+              </option>
             ))}
           </select>
-        </label>
-        <label className="text-sm">
-          Year{' '}
-          <select name="year" defaultValue={params.year ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="library-year">Year</Label>
+          <select id="library-year" name="year" defaultValue={params.year ?? ''} className={selectClass}>
             <option value="">All years</option>
             {years.map((y) => (
-              <option key={String(y)} value={String(y)}>{String(y)}</option>
+              <option key={String(y)} value={String(y)}>
+                {String(y)}
+              </option>
             ))}
           </select>
-        </label>
-        <label className="text-sm">
-          Difficulty{' '}
-          <select name="difficulty" defaultValue={params.difficulty ?? ''} className="rounded-md bg-white px-2 py-1.5 ring-1 ring-slate-300">
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="library-difficulty">Difficulty</Label>
+          <select id="library-difficulty" name="difficulty" defaultValue={params.difficulty ?? ''} className={selectClass}>
             <option value="">All</option>
             <option value="easy">Easy</option>
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
           </select>
-        </label>
-        <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">Filter</button>
-        <Link href="/app/library" className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">Clear</Link>
+        </div>
+        <Button type="submit">Filter</Button>
+        <Link href="/app/library" className={cn('inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent')}>
+          Clear
+        </Link>
       </form>
 
-      <p className="mt-4 text-sm text-slate-500">{res.totalDocs} question{res.totalDocs === 1 ? '' : 's'} · page {res.page} of {res.totalPages}</p>
-      <ul className="mt-3 space-y-3">
-        {res.docs.map((q: any) => (
-          <li key={String(q.id)} className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
-            <div className="flex items-start justify-between gap-3">
-              <Link href={`/app/practice/${q.id}`} className="min-w-0 hover:underline">
-                <MathText text={q.text} />
-              </Link>
-              <BookmarkButton questionId={String(q.id)} initial={bookmarkedIds.has(String(q.id))} />
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {typeof q.topic === 'object' ? q.topic?.name : ''} · {q.difficulty} · {q.marks} mark{q.marks === 1 ? '' : 's'}
-              {q.year ? ` · ${q.year}` : ''}{typeof q.board === 'object' && q.board?.name ? ` · ${q.board.name}` : ''}
-            </p>
-          </li>
-        ))}
-      </ul>
+      <p className="text-muted-foreground mt-4 text-sm tnum">
+        {res.totalDocs} question{res.totalDocs === 1 ? '' : 's'} · page {res.page} of {res.totalPages}
+      </p>
+      {res.docs.length === 0 ? (
+        <div className="mt-3">
+          <EmptyState
+            icon={Library}
+            title="No questions match"
+            description="Try a different search or clear the filters to see everything your organization can access."
+            actionLabel="Clear filters"
+            actionHref="/app/library"
+          />
+        </div>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {res.docs.map((q: any) => {
+            const topicId = idOf(q.topic) ?? ''
+            const completed = completedIds.has(String(q.id))
+            return (
+              <li key={String(q.id)}>
+                <Card>
+                  <CardContent>
+                    <div className="flex items-start justify-between gap-3">
+                      <Link href={`/app/practice/${q.id}`} className="min-w-0 hover:underline">
+                        <MathText text={q.text} />
+                      </Link>
+                      <BookmarkButton questionId={String(q.id)} initial={bookmarkedIds.has(String(q.id))} />
+                    </div>
+                    <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <span>
+                        {typeof q.topic === 'object' ? q.topic?.name : ''} · {q.difficulty} · {q.marks} mark{q.marks === 1 ? '' : 's'}
+                        {q.year ? ` · ${q.year}` : ''}
+                        {typeof q.board === 'object' && q.board?.name ? ` · ${q.board.name}` : ''}
+                      </span>
+                      {completed && (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 className="size-3" aria-hidden="true" /> Completed
+                        </Badge>
+                      )}
+                    </p>
+                    {topicId && (
+                      <Link
+                        href={`/app/practice/new?topics=${encodeURIComponent(topicId)}`}
+                        className="mt-2 inline-block text-sm text-indigo-600 underline dark:text-indigo-400"
+                      >
+                        Practise this topic
+                      </Link>
+                    )}
+                  </CardContent>
+                </Card>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       <div className="mt-6 flex gap-3">
-        {res.hasPrevPage && <Link href={pageLink(page - 1)} className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">Previous</Link>}
-        {res.hasNextPage && <Link href={pageLink(page + 1)} className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">Next</Link>}
+        {res.hasPrevPage && (
+          <Link href={pageLink(page - 1)} className="inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent">
+            Previous
+          </Link>
+        )}
+        {res.hasNextPage && (
+          <Link href={pageLink(page + 1)} className="inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent">
+            Next
+          </Link>
+        )}
       </div>
     </div>
   )

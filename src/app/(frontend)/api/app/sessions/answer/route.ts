@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues.map((i) => i.message).join('; ') }, { status: 400 })
     }
-    const { sessionId, questionId, response, responses, clientAttemptId, index } = parsed.data
+    const { sessionId, questionId, response, responses, clientAttemptId, index, hintsUsed } = parsed.data
 
     const session: any = await payload
       .findByID({ collection: 'practiceSessions', id: sessionId, depth: 0, overrideAccess: true })
@@ -212,6 +212,7 @@ export async function POST(request: NextRequest) {
       isCorrect,
       marksAwarded,
       maxMarks,
+      hintsUsed: hintsUsed ?? 0,
       ...(feedback.correctAnswer ? { correctAnswer: feedback.correctAnswer as string } : {}),
       ...(feedback.correctAnswers ? { correctAnswers: feedback.correctAnswers as string[] } : {}),
       workedSolution: (feedback.workedSolution as string | null) ?? null,

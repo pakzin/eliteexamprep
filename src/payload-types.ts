@@ -177,6 +177,10 @@ export interface User {
    * Student exam date, shown as a countdown on the dashboard.
    */
   examDate?: string | null;
+  /**
+   * Private notes for teachers/org admins about this student. Never shown to the student.
+   */
+  teacherNotes?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -333,7 +337,7 @@ export interface Invite {
   id: string;
   organization: string | Organization;
   email: string;
-  role: 'teacher' | 'student';
+  role: 'orgAdmin' | 'teacher' | 'student';
   class?: (string | null) | Class;
   /**
    * SHA-256 hash of the invite token. The plain token is only ever sent by email.
@@ -500,7 +504,7 @@ export interface LearningContent {
   /**
    * Only published items reach students. Publishing snapshots the document and bumps the revision.
    */
-  status: 'draft' | 'published';
+  status: 'draft' | 'in review' | 'published';
   title: string;
   /**
    * Resolved automatically from the document.
@@ -995,6 +999,7 @@ export interface UsersSelect<T extends boolean = true> {
   organization?: T;
   status?: T;
   examDate?: T;
+  teacherNotes?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;

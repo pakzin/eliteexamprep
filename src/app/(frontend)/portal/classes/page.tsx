@@ -53,22 +53,22 @@ export default async function ClassesPage() {
             }))}
           />
         ) : (
-          <p className="text-sm text-slate-600">Only organization admins create classes. You can see the classes assigned to you below.</p>
+          <p className="text-muted-foreground text-sm">Only organization admins create classes. You can see the classes assigned to you below.</p>
         )}
-        <div className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
+        <div className="rounded-lg border bg-card p-4">
           <h3 className="font-medium">Classes</h3>
           <ul className="mt-2 space-y-3 text-sm">
             {classes.map((c) => (
               <li key={String(c.id)}>
                 <p className="font-medium">{c.name}</p>
-                <p className="text-slate-500">
+                <p className="text-muted-foreground">
                   Teachers: {(c.teachers ?? []).map((t: unknown) => (typeof t === 'object' ? (t as { name?: string })?.name : idOf(t))).join(', ') || 'None'} ·{' '}
                   Students: {(c.students ?? []).length}
                   {c.examAccess ? ` · Exam access: ${typeof c.examAccess === 'object' ? (c.examAccess as { subject?: { name?: string } })?.subject?.name ?? '' : ''}` : ''}
                 </p>
               </li>
             ))}
-            {classes.length === 0 && <li className="text-slate-500">No classes yet.</li>}
+            {classes.length === 0 && <li className="text-muted-foreground">No classes yet.</li>}
           </ul>
         </div>
       </div>

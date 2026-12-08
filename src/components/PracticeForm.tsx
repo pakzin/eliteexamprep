@@ -3,6 +3,14 @@
 import React from 'react'
 import { AiHintButton } from '@/components/AiHintButton'
 import { MathBlock, MathText } from '@/components/MathText'
+import { MathInput } from '@/components/MathInput'
+import { QuestionDiagram } from '@/components/QuestionDiagram'
+import { normalizeQuestionImages, type QuestionImage } from '@/lib/sessions'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { cn } from '@/lib/utils'
 
 export interface PublicQuestion {
   id: string
@@ -13,9 +21,17 @@ export interface PublicQuestion {
   hints: { hint: string }[]
   marks: number
   difficulty: string
+  images?: unknown
 }
 
-export function PracticeForm({ question, aiEnabled = false }: { question: PublicQuestion; aiEnabled?: boolean }) {
+export function PracticeForm({
+  question,
+  aiEnabled = false,
+}: {
+  question: PublicQuestion
+  aiEnabled?: boolean
+}) {
+  const images: QuestionImage[] = normalizeQuestionImages(question.images)
   const [response, setResponse] = React.useState('')
   const [hintsShown, setHintsShown] = React.useState(0)
   const [submitting, setSubmitting] = React.useState(false)
@@ -25,6 +41,16 @@ export function PracticeForm({ question, aiEnabled = false }: { question: Public
     correctAnswer: string
     workedSolution: string | null
   } | null>(null)
+  // After "Try again" the result panel (and its button) unmounts, so
+  // return focus to the top of the question instead of <body>.
+  const topRef = React.useRef<HTMLDivElement>(null)
+  const hadResult = React.useRef(false)
+  const resultRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (result === null && hadResult.current) topRef.current?.focus()
+    if (result !== null) resultRef.current?.focus()
+    hadResult.current = result !== null
+  }, [result])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -55,24 +81,33 @@ export function PracticeForm({ question, aiEnabled = false }: { question: Public
   }
 
   return (
-    <div>
-      <MathBlock text={question.text} className="text-lg leading-relaxed" />
-      <p className="mt-2 text-sm text-slate-500">{question.marks} mark{question.marks === 1 ? '' : 's'} · {question.difficulty}</p>
+    <div ref={topRef} tabIndex={-1}>
+      <MathBlock text={question.text} className="text-base leading-relaxed" />
+      <p className="mt-3 flex flex-wrap gap-2">
+        <Badge variant="outline">
+          {question.marks} mark{question.marks === 1 ? '' : 's'}
+        </Badge>
+        <Badge variant="outline" className="capitalize">
+          {question.difficulty}
+        </Badge>
+      </p>
+
+      <div className="mt-4">
+        <QuestionDiagram images={images} />
+      </div>
 
       {question.hints.length > 0 && (
-        <div className="mt-6 rounded-lg bg-amber-50 p-4 ring-1 ring-amber-200">
-          <p className="text-sm font-medium text-amber-800">Hints</p>
-          {question.hints.slice(0, hintsShown).map((h, i) => (
-            <MathBlock key={i} text={h.hint} className="mt-2 text-sm" />
-          ))}
+        <div className="bg-warning/10 border-warning/30 mt-6 rounded-xl border p-4">
+          <p className="text-sm font-medium">Hints</p>
+          <div aria-live="polite">
+            {question.hints.slice(0, hintsShown).map((h, i) => (
+              <MathBlock key={i} text={h.hint} className="mt-2 text-sm" />
+            ))}
+          </div>
           {hintsShown < question.hints.length && (
-            <button
-              type="button"
-              onClick={() => setHintsShown((n) => n + 1)}
-              className="mt-3 min-h-[44px] rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-amber-300 hover:bg-amber-100"
-            >
-              Reveal hint {hintsShown + 1} of {question.hints.length}
-            </button>
+            <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setHintsShown((n) => n + 1)}>
+              Show hint {hintsShown + 1} of {question.hints.length}
+            </Button>
           )}
           {hintsShown >= question.hints.length &&
             (aiEnabled ? (
@@ -80,7 +115,7 @@ export function PracticeForm({ question, aiEnabled = false }: { question: Public
                 <AiHintButton questionId={question.id} studentAnswer={response} type="hint" />
               </div>
             ) : (
-              <p className="mt-3 text-sm text-slate-500">AI hints are not part of this preview.</p>
+              <p className="text-muted-foreground mt-3 text-sm">AI hints are not part of this preview.</p>
             ))}
         </div>
       )}
@@ -88,43 +123,64 @@ export function PracticeForm({ question, aiEnabled = false }: { question: Public
       {!result && (
         <form onSubmit={submit} className="mt-6 space-y-4">
           {question.answerType === 'mcq' ? (
-            <fieldset className="space-y-2">
+            <fieldset>
               <legend className="text-sm font-medium">Choose one option</legend>
-              {question.options.map((opt) => (
-                <label key={opt.optionId} className="flex items-center gap-3 rounded-md bg-white px-3 py-2 ring-1 ring-slate-200 hover:ring-indigo-300">
-                  <input type="radio" name="option" value={opt.optionId} checked={response === opt.optionId} onChange={() => setResponse(opt.optionId)} required />
-                  <span className="font-medium">{opt.optionId}.</span>
-                  <MathText text={opt.label} />
-                </label>
-              ))}
+              <RadioGroup value={response} onValueChange={setResponse} className="mt-2 space-y-2" aria-label="Answer options">
+                {question.options.map((opt) => (
+                  <Label
+                    key={opt.optionId}
+                    htmlFor={`option-${opt.optionId}`}
+                    className={cn(
+                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 text-sm',
+                      response === opt.optionId && 'border-primary bg-primary/5',
+                    )}
+                  >
+                    <RadioGroupItem id={`option-${opt.optionId}`} value={opt.optionId} />
+                    <span className="font-medium">{opt.optionId}.</span>
+                    <MathText text={opt.label} />
+                  </Label>
+                ))}
+              </RadioGroup>
             </fieldset>
           ) : (
-            <div>
-              <label htmlFor="answer" className="block text-sm font-medium">
-                Your answer {question.answerType === 'algebraic' ? '(algebraic expression, e.g. 2*(x+1))' : ''}
-              </label>
-              <input
-                id="answer"
-                value={response}
-                onChange={(e) => setResponse(e.target.value)}
-                required
-                autoComplete="off"
-                className="mt-1 w-full max-w-md rounded-md bg-white px-3 py-2 ring-1 ring-slate-300 focus:ring-2 focus:ring-indigo-500"
-                placeholder={question.answerType === 'numeric' ? 'e.g. 3.14' : 'e.g. 2*x + 2'}
-              />
-            </div>
+            <MathInput
+              id="answer"
+              label={`Your answer${question.answerType === 'algebraic' ? ' (algebraic expression, e.g. 2*(x+1))' : ''}`}
+              value={response}
+              onChange={setResponse}
+              placeholder={question.answerType === 'numeric' ? 'e.g. 3.14' : 'e.g. 2*x + 2'}
+              helperText={
+                question.answerType === 'numeric'
+                  ? 'Give just the number — include a unit only if the question asks for one.'
+                  : undefined
+              }
+            />
           )}
-          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-          <button type="submit" disabled={submitting} className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 disabled:opacity-50">
-            {submitting ? 'Marking…' : 'Submit answer'}
-          </button>
+          {error && (
+            <p className="text-destructive text-sm" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" loading={submitting}>
+            Submit answer
+          </Button>
         </form>
       )}
 
       {result && (
-        <div className={`mt-6 rounded-lg p-4 ring-1 ${result.isCorrect ? 'bg-emerald-50 ring-emerald-200' : 'bg-red-50 ring-red-200'}`}>
+        <div
+          ref={resultRef}
+          tabIndex={-1}
+          aria-live="polite"
+          className={cn(
+            'mt-6 rounded-xl border p-4',
+            result.isCorrect ? 'border-success/40 bg-success/10' : 'border-destructive/40 bg-destructive/10',
+          )}
+        >
           <p className="font-semibold">{result.isCorrect ? 'Correct — well done.' : 'Not quite. Have another look at the worked solution.'}</p>
-          <p className="mt-2 text-sm">Correct answer: <MathText text={result.correctAnswer} /></p>
+          <p className="mt-2 text-sm">
+            Correct answer: <MathText text={result.correctAnswer} />
+          </p>
           {result.workedSolution && (
             <div className="mt-3">
               <p className="text-sm font-medium">Worked solution</p>
@@ -136,9 +192,17 @@ export function PracticeForm({ question, aiEnabled = false }: { question: Public
               <AiHintButton questionId={question.id} studentAnswer={response} type="explainMistake" />
             </div>
           )}
-          <button type="button" onClick={() => { setResult(null); setResponse('') }} className="mt-4 min-h-[44px] rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-300">
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4"
+            onClick={() => {
+              setResult(null)
+              setResponse('')
+            }}
+          >
             Try again
-          </button>
+          </Button>
         </div>
       )}
     </div>

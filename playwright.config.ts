@@ -23,5 +23,9 @@ export default defineConfig({
     url: 'http://localhost:3000/api/health',
     reuseExistingServer: true,
     timeout: 180_000,
+    // Test-only secret so the weekly-digest journey can exercise the
+    // CRON_SECRET check locally. Never a real secret; the dev server
+    // here has no Brevo credentials, so no email is ever sent.
+    env: { CRON_SECRET: 'e2e-test-cron-secret' },
   },
 })

@@ -58,7 +58,7 @@ export interface QuestionLike {
 export interface StudyContentLike {
   id: string
   subjectId: string
-  status: 'draft' | 'published'
+  status: 'draft' | 'in review' | 'published'
   isActive: boolean
 }
 

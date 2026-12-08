@@ -118,7 +118,7 @@ export default function ImportLearningContent() {
         </p>
       )}
       {created && (
-        <p style={{ color: '#15803d', marginTop: 16 }}>
+        <p role="status" style={{ color: '#15803d', marginTop: 16 }}>
           Created {created.kind} <strong>{created.slug}</strong> as {created.status} (revision {created.revision}).{' '}
           <a href={`/admin/collections/learningContents/${created.id}`}>Open it in the admin panel</a>.
         </p>
