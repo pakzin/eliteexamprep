@@ -24,21 +24,21 @@ const inputStyle: React.CSSProperties = {
   marginTop: 4,
   padding: '8px 10px',
   fontSize: 14,
-  border: '1px solid #d1d5db',
+  border: '1px solid var(--theme-border-color)',
   borderRadius: 6,
-  background: '#fff',
-  color: '#111827',
+  background: 'var(--theme-elevation-0)',
+  color: 'inherit',
 }
 
 const labelStyle: React.CSSProperties = { display: 'block', fontWeight: 600, fontSize: 14, marginTop: 16 }
-const helpStyle: React.CSSProperties = { fontSize: 13, color: '#6b7280', marginTop: 4 }
-const errorStyle: React.CSSProperties = { color: '#b91c1c', fontSize: 13, marginTop: 4 }
+const helpStyle: React.CSSProperties = { fontSize: 13, color: 'var(--theme-elevation-600)', marginTop: 4 }
+const errorStyle: React.CSSProperties = { color: 'var(--theme-error-500)', fontSize: 13, marginTop: 4 }
 const buttonStyle: React.CSSProperties = {
   padding: '8px 16px',
   fontSize: 14,
   borderRadius: 6,
-  border: '1px solid #d1d5db',
-  background: '#fff',
+  border: '1px solid var(--theme-border-color)',
+  background: 'var(--theme-elevation-0)',
   cursor: 'pointer',
 }
 const primaryButtonStyle: React.CSSProperties = { ...buttonStyle, background: '#4f46e5', color: '#fff', borderColor: '#4f46e5' }
@@ -237,7 +237,7 @@ export function OrgWizardForm() {
             : ' was created without exam access — add a grant from the Exam Access collection when ready.'}
         </p>
         {created.orgAdmin.inviteCreated ? (
-          <div style={{ border: '1px solid #059669', background: '#ecfdf5', borderRadius: 8, padding: 16, marginTop: 16 }}>
+          <div style={{ border: '1px solid var(--theme-success-500, #059669)', background: 'var(--theme-elevation-50, #ecfdf5)', borderRadius: 8, padding: 16, marginTop: 16 }}>
             <p style={{ fontWeight: 600, margin: 0 }}>OrgAdmin invite sent</p>
             <p style={{ margin: '8px 0 0' }}>
               An invite was emailed to {created.orgAdmin.email}. They set their password by accepting the
@@ -245,7 +245,7 @@ export function OrgWizardForm() {
             </p>
           </div>
         ) : (
-          <div style={{ border: '1px solid #f59e0b', background: '#fffbeb', borderRadius: 8, padding: 16, marginTop: 16 }}>
+          <div style={{ border: '1px solid var(--theme-warning-500, #f59e0b)', background: 'var(--theme-elevation-50, #fffbeb)', borderRadius: 8, padding: 16, marginTop: 16 }}>
             <p style={{ fontWeight: 600, margin: 0 }}>OrgAdmin invite not sent</p>
             <p style={{ margin: '8px 0 0' }}>{created.orgAdmin.reason}</p>
             <p style={{ margin: '8px 0 0' }}>

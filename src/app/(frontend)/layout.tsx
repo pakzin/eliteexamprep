@@ -4,8 +4,6 @@ import '../globals.css'
 import { THEME_BOOT_SCRIPT, ThemeProvider } from '@/components/ThemeProvider'
 import { Toaster } from '@/components/ui/sonner'
 
-export const dynamic = 'force-dynamic'
-
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
 
 export const metadata: Metadata = {

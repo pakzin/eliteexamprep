@@ -10,6 +10,21 @@ interface PreviewRow {
   preview: Record<string, unknown> | null
 }
 
+/** Skills arrive in the preview as an array of strings; anything else counts as none. */
+function previewSkills(preview: Record<string, unknown> | null): string[] {
+  if (!preview || !Array.isArray(preview.skills)) return []
+  return preview.skills.map(String).map((s) => s.trim()).filter(Boolean)
+}
+
+/** Estimated minutes in the preview, or null when the row has none. */
+function previewEstimatedMinutes(preview: Record<string, unknown> | null): number | null {
+  if (!preview) return null
+  const value = Number(preview.estimatedMinutes)
+  return Number.isFinite(value) && preview.estimatedMinutes !== null && preview.estimatedMinutes !== ''
+    ? value
+    : null
+}
+
 /**
  * Super-admin question importer, at /admin/import. Upload a CSV
  * or JSON file, preview every row with validation errors
@@ -184,6 +199,9 @@ export default function ImportQuestions() {
                 <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Slug</th>
                 <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Question</th>
                 <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Difficulty</th>
+                <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Command word</th>
+                <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Skills</th>
+                <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Est. minutes</th>
                 <th style={{ textAlign: 'left', borderBottom: '1px solid var(--theme-border-color)', padding: 8 }}>Errors</th>
               </tr>
             </thead>
@@ -194,6 +212,27 @@ export default function ImportQuestions() {
                   <td style={{ padding: 8 }}>{row.slug}</td>
                   <td style={{ padding: 8 }}>{row.preview ? String(row.preview.text ?? '') : '—'}</td>
                   <td style={{ padding: 8 }}>{row.preview ? String(row.preview.difficulty ?? '') : '—'}</td>
+                  <td style={{ padding: 8 }}>
+                    {!row.preview
+                      ? '—'
+                      : row.preview.commandWord
+                        ? String(row.preview.commandWord)
+                        : 'Not set'}
+                  </td>
+                  <td style={{ padding: 8 }}>
+                    {!row.preview
+                      ? '—'
+                      : previewSkills(row.preview).length > 0
+                        ? previewSkills(row.preview).join(', ')
+                        : 'No skills listed'}
+                  </td>
+                  <td style={{ padding: 8, fontVariantNumeric: 'tabular-nums' }}>
+                    {!row.preview
+                      ? '—'
+                      : previewEstimatedMinutes(row.preview) !== null
+                        ? `${previewEstimatedMinutes(row.preview)} min`
+                        : 'Not set'}
+                  </td>
                   <td style={{ padding: 8, color: 'var(--theme-error-500, #b91c1c)' }}>{row.errors.join('; ')}</td>
                 </tr>
               ))}

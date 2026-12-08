@@ -24,12 +24,17 @@ export interface OnboardingStep {
  * from live data by the server page that renders this component;
  * this component only presents it and remembers dismissal.
  *
- * Dismissal is localStorage-only, keyed by organization id
- * (`eep-onboarding-dismissed:<organizationId>`): it is NOT
- * persisted on the server, so dismissing on one device or browser
- * does not dismiss it elsewhere, and clearing site data brings it
- * back. A dismissed checklist can be shown again from the same
- * browser. When every step is done the checklist hides itself.
+ * Dismissal is persisted server-side per user: this component
+ * loads `onboardingDismissed` from `GET /api/app/preferences` on
+ * mount and persists it with `PATCH /api/app/preferences`.
+ * localStorage (`eep-onboarding-dismissed:<organizationId>`)
+ * remains only as a fallback: it is written when the server write
+ * fails, and read only when the server read fails — a successful
+ * server read always wins, so dismissing in one browser dismisses
+ * it everywhere. While preferences are loading the checklist
+ * renders nothing, so a slow load never flashes the full checklist
+ * to a user who already dismissed it. When every step is done the
+ * checklist hides itself.
  */
 export function OnboardingChecklist({
   organizationId,
@@ -39,18 +44,76 @@ export function OnboardingChecklist({
   steps: OnboardingStep[]
 }) {
   const storageKey = `eep-onboarding-dismissed:${organizationId}`
-  const [dismissed, setDismissed] = React.useState(false)
+  // null = preferences still loading; rendering is gated on this so
+  // a dismissed checklist never flashes while the server read runs.
+  const [dismissed, setDismissed] = React.useState<boolean | null>(null)
 
-  React.useEffect(() => {
+  const readLocalDismissed = React.useCallback((): boolean => {
     try {
-      setDismissed(window.localStorage.getItem(storageKey) === '1')
+      return window.localStorage.getItem(storageKey) === '1'
     } catch {
-      setDismissed(false)
+      return false
     }
   }, [storageKey])
 
+  // Persist dismissal on the server; localStorage is only the
+  // fallback when the server write fails. `keepalive` lets the
+  // request land even if the user navigates away immediately.
+  const persistDismissed = React.useCallback(
+    async (value: boolean) => {
+      try {
+        const res = await fetch('/api/app/preferences', {
+          method: 'PATCH',
+          credentials: 'include',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ onboardingDismissed: value }),
+        })
+        if (!res.ok) throw new Error(`Preferences PATCH failed (${res.status}).`)
+      } catch {
+        // Server write failed: keep the state in this browser only.
+      }
+      try {
+        if (value) window.localStorage.setItem(storageKey, '1')
+        else window.localStorage.removeItem(storageKey)
+      } catch {
+        // Private mode / blocked storage: the server copy is the
+        // source of truth, so nothing else breaks.
+      }
+    },
+    [storageKey],
+  )
+
+  React.useEffect(() => {
+    let cancelled = false
+    // A locally recorded dismissal shows the dismissed card
+    // immediately so a slow server read cannot flash the full list;
+    // the server read below still wins when it succeeds.
+    if (readLocalDismissed()) setDismissed(true)
+    const fallbackTimer = window.setTimeout(() => {
+      if (!cancelled) setDismissed(readLocalDismissed())
+    }, 5000)
+    fetch('/api/app/preferences', { credentials: 'include' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Preferences GET failed (${res.status}).`)
+        const json = (await res.json().catch(() => null)) as { onboardingDismissed?: unknown } | null
+        return typeof json?.onboardingDismissed === 'boolean' ? json.onboardingDismissed : readLocalDismissed()
+      })
+      .catch(() => readLocalDismissed())
+      .then((value) => {
+        if (cancelled) return
+        window.clearTimeout(fallbackTimer)
+        setDismissed(value)
+      })
+    return () => {
+      cancelled = true
+      window.clearTimeout(fallbackTimer)
+    }
+  }, [readLocalDismissed])
+
   const doneCount = steps.filter((s) => s.done).length
   if (doneCount === steps.length) return null
+  if (dismissed === null) return null
 
   if (dismissed) {
     return (
@@ -63,12 +126,8 @@ export function OnboardingChecklist({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              try {
-                window.localStorage.removeItem(storageKey)
-              } catch {
-                // Dismissal is a convenience only; ignore storage failures.
-              }
+            onClick={async () => {
+              await persistDismissed(false)
               setDismissed(false)
             }}
           >
@@ -98,12 +157,8 @@ export function OnboardingChecklist({
           variant="ghost"
           size="sm"
           aria-label="Dismiss setup checklist"
-          onClick={() => {
-            try {
-              window.localStorage.setItem(storageKey, '1')
-            } catch {
-              // Dismissal is a convenience only; ignore storage failures.
-            }
+          onClick={async () => {
+            await persistDismissed(true)
             setDismissed(true)
           }}
         >

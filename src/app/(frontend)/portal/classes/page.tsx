@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { ClassForm } from '@/components/ClassForm'
 import { getSessionUser } from '@/lib/auth'
 import { getPayloadClient } from '@/lib/payload'
@@ -60,7 +61,12 @@ export default async function ClassesPage() {
           <ul className="mt-2 space-y-3 text-sm">
             {classes.map((c) => (
               <li key={String(c.id)}>
-                <p className="font-medium">{c.name}</p>
+                <Link
+                  href={`/portal/classes/${String(c.id)}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {c.name}
+                </Link>
                 <p className="text-muted-foreground">
                   Teachers: {(c.teachers ?? []).map((t: unknown) => (typeof t === 'object' ? (t as { name?: string })?.name : idOf(t))).join(', ') || 'None'} ·{' '}
                   Students: {(c.students ?? []).length}

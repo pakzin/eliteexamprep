@@ -8,14 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { masteryLabel } from '@/lib/mastery'
 import type { PortalStudentReport } from '@/lib/portal-report'
 import { cn } from '@/lib/utils'
-
-/**
- * Each class's weakest topic: the topic with the lowest average
- * mastery across the class's students, counting only students
- * with enough data (3+ attempts, the same threshold mastery
- * itself uses). When no topic in a class has enough data, the
- * class reports "insufficient data" instead of a guess.
- */
+import { membersOfClass, weakestTopic } from './weakest-topic'
 export function AttentionWeakestTopics({
   students,
   classes,
@@ -39,7 +32,7 @@ export function AttentionWeakestTopics({
       ) : (
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           {classes.map((klass) => {
-            const members = students.filter((s) => s.classes.includes(klass.name))
+            const members = membersOfClass(students, klass.id)
             const weakest = weakestTopic(members)
             return (
               <li key={klass.id}>
@@ -91,44 +84,4 @@ export function AttentionWeakestTopics({
       )}
     </section>
   )
-}
-
-function weakestTopic(members: PortalStudentReport[]): {
-  topicName: string
-  subjectName: string
-  averageMastery: number
-  studentsWithData: number
-} | null {
-  const byTopic = new Map<string, { topicName: string; subjectName: string; values: number[] }>()
-  for (const student of members) {
-    for (const cell of student.perTopic) {
-      if (cell.attemptCount < 3 || cell.mastery === null) continue
-      const key = cell.topicId
-      const entry = byTopic.get(key) ?? { topicName: cell.topicName, subjectName: cell.subjectName, values: [] }
-      entry.values.push(cell.mastery)
-      byTopic.set(key, entry)
-    }
-  }
-  let weakest: { topicName: string; subjectName: string; averageMastery: number; studentsWithData: number } | null =
-    null
-  for (const entry of byTopic.values()) {
-    const averageMastery = entry.values.reduce((sum, v) => sum + v, 0) / entry.values.length
-    const candidate = {
-      topicName: entry.topicName,
-      subjectName: entry.subjectName,
-      averageMastery,
-      studentsWithData: entry.values.length,
-    }
-    if (
-      !weakest ||
-      candidate.averageMastery < weakest.averageMastery ||
-      (candidate.averageMastery === weakest.averageMastery &&
-        (candidate.studentsWithData > weakest.studentsWithData ||
-          (candidate.studentsWithData === weakest.studentsWithData &&
-            candidate.topicName.localeCompare(weakest.topicName) < 0)))
-    ) {
-      weakest = candidate
-    }
-  }
-  return weakest
 }

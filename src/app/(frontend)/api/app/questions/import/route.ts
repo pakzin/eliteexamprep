@@ -88,7 +88,20 @@ export async function POST(request: NextRequest) {
       slug: question.slug,
       valid: true,
       errors: [],
-      preview: { slug: question.slug, topicSlug: raw.topicSlug ?? '', text: question.text, answerType: question.answerType, difficulty: question.difficulty },
+      // The preview carries the same tagging the confirm path writes
+      // (see `doc` above): commandWord, skills and estimatedMinutes.
+      // Keys are present even when a row has no value (null / empty
+      // array) so the preview table can say so instead of guessing.
+      preview: {
+        slug: question.slug,
+        topicSlug: raw.topicSlug ?? '',
+        text: question.text,
+        answerType: question.answerType,
+        difficulty: question.difficulty,
+        commandWord: question.commandWord ?? null,
+        skills: question.skills ?? [],
+        estimatedMinutes: question.estimatedMinutes ?? null,
+      },
     })
     valid.push({ slug: question.slug, data: doc })
   })

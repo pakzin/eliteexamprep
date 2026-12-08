@@ -11,6 +11,13 @@ import { Label } from '@/components/ui/label'
  * a live KaTeX preview of what the student typed, so an algebraic
  * answer can be checked visually before submitting. The submitted
  * value is still the plain text the marking engine evaluates.
+ *
+ * The symbol toolbar uses the roving-tabindex pattern: one Tab stop
+ * enters the toolbar (the active symbol), ArrowRight/ArrowLeft move
+ * focus between symbols (wrapping at the ends), Home/End jump to
+ * the first/last symbol, Enter/Space activate the focused symbol
+ * exactly as a click does, and Escape returns focus to the text
+ * input. Tab/Shift+Tab leave the toolbar — there is no trap.
  */
 const SYMBOLS = ['x', 'y', '²', '³', '√', 'π', '÷', '×', '≤', '≥', '≠', '^', '(', ')', '+', '-', '/', '=']
 
@@ -33,6 +40,47 @@ export function MathInput({
   helperText?: string
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
+  // Index of the one toolbar button in the Tab order. Arrow-key
+  // navigation and pointer focus keep it on the focused symbol.
+  const [activeIndex, setActiveIndex] = React.useState(0)
+  const buttonRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+
+  function focusSymbol(index: number) {
+    const count = SYMBOLS.length
+    const wrapped = ((index % count) + count) % count
+    setActiveIndex(wrapped)
+    buttonRefs.current[wrapped]?.focus()
+  }
+
+  function onToolbarKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (disabled) return
+    switch (event.key) {
+      case 'ArrowRight':
+        event.preventDefault()
+        focusSymbol(activeIndex + 1)
+        break
+      case 'ArrowLeft':
+        event.preventDefault()
+        focusSymbol(activeIndex - 1)
+        break
+      case 'Home':
+        event.preventDefault()
+        focusSymbol(0)
+        break
+      case 'End':
+        event.preventDefault()
+        focusSymbol(SYMBOLS.length - 1)
+        break
+      case 'Escape':
+        event.preventDefault()
+        inputRef.current?.focus()
+        break
+      default:
+        break
+    }
+    // Enter/Space are intentionally unhandled: the focused native
+    // button activates on them exactly as a click does.
+  }
 
   function insert(symbol: string) {
     const input = inputRef.current
@@ -64,13 +112,18 @@ export function MathInput({
         placeholder={placeholder}
       />
       {helperText && <p className="text-muted-foreground text-sm">{helperText}</p>}
-      <div className="flex flex-wrap gap-1" role="group" aria-label="Maths symbols">
-        {SYMBOLS.map((s) => (
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Maths symbols" onKeyDown={onToolbarKeyDown}>
+        {SYMBOLS.map((s, i) => (
           <Button
             key={s}
             type="button"
             variant="outline"
             size="sm"
+            ref={(el) => {
+              buttonRefs.current[i] = el
+            }}
+            tabIndex={i === activeIndex ? 0 : -1}
+            onFocus={() => setActiveIndex(i)}
             onClick={() => insert(s)}
             disabled={disabled}
             aria-label={`Insert ${s}`}

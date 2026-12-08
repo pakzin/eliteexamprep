@@ -82,6 +82,23 @@ export const Users: CollectionConfig = {
           isSuperAdminReq(req) || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher',
       },
     },
+    {
+      name: 'uiPreferences',
+      type: 'json',
+      admin: {
+        description:
+          'Per-user UI state: welcome-tour seen and onboarding-checklist dismissal. Written only by the app for the signed-in user; never shown to other users.',
+      },
+      access: {
+        // Only the owning user (or a superAdmin) may read or write this
+        // field. Server routes use overrideAccess and enforce ownership
+        // themselves; this rule protects REST/Local API reads.
+        read: ({ req, doc }) =>
+          isSuperAdminReq(req) || (req.user ? String(req.user.id) === String((doc as any)?.id) : false),
+        update: ({ req, doc }) =>
+          isSuperAdminReq(req) || (req.user ? String(req.user.id) === String((doc as any)?.id) : false),
+      },
+    },
   ],
   hooks: {
     afterChange: [

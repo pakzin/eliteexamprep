@@ -54,7 +54,7 @@ async function runDigest() {
       attemptsByStudent.set(uid, (attemptsByStudent.get(uid) ?? 0) + 1)
     }
     const classes = report.classes.map((c) => {
-      const inClass = report.students.filter((s) => s.classes.includes(c.name))
+      const inClass = report.students.filter((s) => s.classIds.includes(c.id))
       return {
         className: c.name,
         attempts: inClass.reduce((sum, s) => sum + (attemptsByStudent.get(s.id) ?? 0), 0),

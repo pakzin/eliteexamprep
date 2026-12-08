@@ -1950,8 +1950,8 @@ user must:
    `DATABASE_URI` in the local `.env`) — until then the live site
    reaches Neon but has no tables and login cannot work. If they
    ran migrate/seed against the pre-upgrade schema, run
-   `npm run migrate` again so migrations `20261207_214245` and
-   `20261207_224219` apply.
+   `npm run migrate` again so migrations `20261207_214245`,
+   `20261207_224219`, and `20261208_185053` (Sprint 2) apply.
 2. **Push the final code to GitHub** (`pakzin/eliteexamprep`) —
    needs the user's approval for that specific push; the sandbox
    tree and GitHub history have diverged, so compare before
@@ -1970,3 +1970,260 @@ user must:
 End of the six-phase upgrade. Everything builds, typechecks, and
 passes: 224/224 Vitest across 20 files, 19/19 Playwright journeys,
 production build clean.
+
+## Sprint 2 — Pilot feature gaps (2026-12-08) — DONE, stopped at a clean boundary
+
+Scope: the 8 Sprint 2 items in `SPRINT_PLAN.md` only. Security work stayed
+parked in Sprint 4. No stack change, no GitHub push, no Vercel touch, no
+credentials asked for or used. Coordination: 3 parallel worker streams with
+tight file ownership, sequential integration (typecheck + tests after each
+merge), coordinator-owned shared files, schema change, digest fix, wizard
+theming fix, `force-dynamic` audit, combined verification, and this log.
+
+Baseline (coordinator, before streams): local PostgreSQL 16 restored
+(cluster started, role/database `elite`/`elite_exam_prep`), all migrations
+applied, seed run, super admin bootstrapped (`admin@local.test`). Typecheck
+clean, 224/224 Vitest across 20 files, production build passes. The 19/19
+e2e baseline is the Phase 6 count; it was not re-run before streams began.
+
+### Schema change (coordinator-only, exactly one migration)
+
+`20261208_185053` adds `users.ui_preferences` (jsonb), created with
+`npm run migrate:create` and applied locally. It backs per-user UI
+preferences (tour seen, checklist dismissed). No existing migration was
+edited. The field's access is owner + superAdmin only. The user-side
+migrate step must pick this migration up too (see the checklist below).
+
+### Stream A — 60-student heatmap measurement, per-class links, weakest-topic fix
+
+Built/fixed:
+- Per-class links on `/portal/classes`: each class name now links to
+  `/portal/classes/[id]`. Verified by temp probe (0 links before, 1 after)
+  and by new e2e journey. Keyboard-reachable, 375px/dark clean.
+- Weakest-topic fix: `attention-weakest-topics.tsx` now scopes by class id
+  via new dependency-free `src/components/portal/weakest-topic.ts`
+  (`membersOfClass`, `weakestTopic`), replacing the class-name join. New
+  `tests/weakest-topic.test.ts`, 7 tests including the same-name-classes
+  regression case.
+- 60-student measurement (throwaway org `Heatmap60 Throwaway`, 3 grants
+  seat limit 100, 1 class, 60 students, 1,440 attempts, via superAdmin
+  Local API from a temp script under `/tmp`, deleted afterwards):
+  the 3-student page was equally slow on the warm dev server under
+  parallel-stream contention (rows visible 10–21s), and the 60-student
+  page showed rows in 12.3s / 18.5s / 19.6s, cell click to Sheet ~1.0s,
+  body 809,039 bytes vs 112,573 bytes for 3 students. Conclusion: no
+  heatmap fix was made — the numbers do not isolate the heatmap as the
+  bottleneck, and `heatmap-grid.tsx` was left untouched. Cleanup verified
+  (1,440 attempts, 61 users, 1 class, 3 grants, 1 org, 71 audit rows
+  deleted; Demo Institute back to its seeded students).
+- Coordinator also added `classIds: string[]` to `PortalStudentReport`
+  (`src/lib/portal-report.ts`) so membership checks use ids.
+
+Not done by Stream A: no document-weight/attempt-limit optimisation
+(proposed only if production timing proves the heatmap slow — not
+justified by dev numbers alone).
+
+### Stream B — Onboarding/tour persistence + importer preview columns
+
+Built/fixed:
+- New route `GET`/`PATCH /api/app/preferences` (no id parameter; ownership
+  from the session user; 401 unauthenticated; PATCH validated with
+  `uiPreferencesSchema`, merged via route-local `merge.ts`, defensive
+  against non-object/corrupt stored values). `account-welcome-tour.tsx`
+  and `onboarding-checklist.tsx` load/persist through it, with
+  localStorage only as fallback when the server write/read fails, plus
+  render gating (null until preferences load, 5s fallback timer).
+- Importer preview now includes `commandWord`, `skills`, and
+  `estimatedMinutes` per row (`ImportQuestions.tsx` shows the three new
+  columns with empty-state wording); confirm mapping already carried the
+  fields — verified created rows carry them.
+- Tests: `tests/ui-preferences.test.ts`, 9 tests. Temp Playwright
+  probes 3/3 (API auth/validation/isolation; importer live UI with
+  throwaway questions deleted afterwards; cross-context persistence
+  proof with a throwaway student and fresh browser contexts; 375px/dark
+  checklist probe). Cleanup verified (0 active `e2e-student-*`, 0 active
+  `stream-b-*`, Demo Institute back to 3 active students, 0 throwaway
+  questions; Sara's/manager's pre-existing `tourSeen: true` values were
+  captured and restored).
+- Observation: Demo Institute's onboarding checklist never renders (all
+  steps done from live counts) — dismissal is exercisable via Rivera's
+  org or a fresh org. Journey 1 needs a generous timeout on this box
+  (it passed at a 240s timeout after a 90s cold-compile failure —
+  environment timeout, not a code failure).
+
+Not done by Stream B: flash under a deliberately stalled response not
+simulated; tour dark-mode rendering not separately probed; full e2e
+suite not re-run by the stream (coordinator ran it).
+
+### Stream C — Maths toolbar keyboard pattern + admin dark/375px sweep
+
+Built/fixed:
+- Toolbar keyboard pattern in `src/components/MathInput.tsx` only
+  (roving tabindex, per-instance state): 1 Tab stop to enter, ArrowRight/
+  ArrowLeft with wrap, Home/End, Escape returns focus to the input, no
+  trap, focus ring from the existing Button styles. Tab-stop counts
+  proved by temp Playwright probes: **before 18** (the brief said 17;
+  the `SYMBOLS` array has 18 entries — verified in code and DOM),
+  **after 1**. After-probe 1/1 passed (arrow navigation, wrap, Home/End,
+  focus ring, Enter/Space insert, Escape, Shift+Tab exit, mouse-click
+  insertion unchanged, KaTeX preview renders). No new Vitest file: the
+  focus logic is React/DOM state, not extractable as pure code without
+  importing the component chain into the node-env tests suite.
+- Admin sweep: every Payload admin view probed at 375px in light + dark
+  (`/admin/login`, `/admin`, `/admin/overview`, Users/Organizations/
+  Questions lists, `/admin/import`, `/admin/create-organization`,
+  `/admin/content-preview`, user edit form). No page-level horizontal
+  overflow in either theme; list tables scroll inside their wrappers
+  (Payload's designed behaviour). `AdminLogo.tsx`/`AdminIcon.tsx` left
+  byte-identical — no defect proven in them. No change proposed or
+  needed in `payload.config.ts` (`admin.theme` already defaults to
+  `'all'`, user toggle works).
+- Coordinator applied Stream C's exact wizard proposal:
+  `src/components/admin/org-wizard-form.tsx` now uses Payload theme
+  vars (`--theme-elevation-0`, `--theme-border-color`,
+  `--theme-elevation-600`, `--theme-error-500`, `--theme-success-500`
+  / `--theme-warning-500` with fallbacks) instead of hardcoded light
+  colours for inputs, buttons, help/error text, and review callouts.
+  Verified by the new dark-mode e2e journey (input background is not
+  white in dark mode).
+
+Cannot change (honest): Payload's own chrome (nav shell, list tables,
+edit forms, meta strip, Account theme toggle) cannot be restyled from
+app code — theming is limited to `admin.theme`, the graphics
+components, and theme vars in custom views; there is no app-level CSS
+hook into the admin bundle.
+
+Not done by Stream C: no real screen-reader pass (unavailable in the
+sandbox); toolbar inside the session runner incl. multi-part questions
+not separately probed (same component, per-instance state); disabled-
+toolbar arrow behaviour not probed; content-preview with actual
+unpublished items not probed (seed has none); desktop widths not
+probed.
+
+### Coordinator-owned fixes and audit
+
+- Digest name-join fix: `src/app/api/cron/weekly-digest/route.ts` used
+  `s.classes.includes(c.name)` — the same class-name-join bug Stream A
+  fixed on the portal home. Changed to `s.classIds.includes(c.id)`
+  using the new `classIds` field. Exercised live by the existing
+  weekly-digest e2e journey (25/25 run).
+- `force-dynamic` audit: removed the layout-level
+  `export const dynamic = 'force-dynamic'` from
+  `src/app/(frontend)/layout.tsx`. Audit: exactly 5 pages lacked their
+  own export (`/`, `/privacy`, `/terms`, `/verify`, `/reset-password`),
+  none reads session/cookies/searchParams server-side, and
+  verify/reset-password wrap their `useSearchParams` client components
+  in Suspense; every `/app` and `/portal` page/layout and the
+  login/forgot-password/accept-invite pages keep their own
+  `force-dynamic`. Build route table confirms: `/`, `/privacy`,
+  `/terms`, `/verify`, `/reset-password` are now static (○);
+  `/app`, `/portal`, `/login`, `/forgot-password` stay dynamic (ƒ).
+  Full e2e re-run after the change: 25/25.
+
+### Combined verification (all run, exact counts)
+
+- `npm run typecheck`: clean.
+- `npm test`: **240/240 Vitest across 22 files** (224 baseline + 7
+  weakest-topic + 9 ui-preferences).
+- `npm run build`: clean production build; route table as above.
+- `npm run test:e2e` on `http://localhost:3000` with a warm dev server
+  (local PostgreSQL override, test-only `CRON_SECRET`): **25/25
+  Playwright journeys in one run (6.5m)** — the 19 existing journeys
+  plus 6 new Sprint 2 journeys in `e2e/sprint2.spec.ts`: per-class link
+  → class page; tour dismissed → reload → still dismissed → fresh
+  login → still dismissed; checklist dismissed → reload → still
+  dismissed → fresh login → still dismissed; toolbar arrow-key
+  navigation (1 Tab stop, wrap, Escape); importer preview shows the
+  three new columns and they survive import (commandWord `calculate`,
+  skills `algebra;addition`, `3 min`); wizard inputs follow the dark
+  admin theme. Two test-authoring mistakes found and fixed during the
+  run (strict-mode heading match; `skills` REST shape is
+  `[{id, skill}]`, not plain strings) — both were test bugs, not app
+  bugs. Full-suite re-run after fixes: 25/25.
+- `npm run verify:services` (local override): Database PASS,
+  Cloudinary SKIPPED, Brevo SKIPPED.
+- Cleanup verified after the runs: 4 `e2e-student-*` rows, all
+  suspended; Demo Institute back to exactly 3 active students
+  (Sara, Liam, Maya); 0 throwaway Sprint 2 questions.
+- 375px + dark-mode + keyboard re-checks: covered by the new journeys
+  and Stream C's 18 screenshots under
+  `~/workspace/sprint2-admin-shots/` (light/dark pairs for login,
+  overview, users/organizations/questions lists, import,
+  create-organization, content-preview, user edit).
+
+### What is NOT done / untested (Sprint 2 remainder)
+
+- 60-student heatmap: measured only on the dev server under contention;
+  production timing unproven. No fix made, deliberately.
+- Digest catch path: still code-reviewed only (Sprint 3 item).
+- Tour flash under a deliberately stalled preferences response: not
+  simulated. Toolbar in the multi-part session runner, disabled-toolbar
+  arrows, admin content-preview with unpublished items, and desktop
+  admin widths: not probed. No real screen reader; Lighthouse not run.
+- Onboarding/tour "seen" for users created before this change: they
+  start with `tourSeen: false` / `onboardingDismissed: false` until
+  they dismiss once — expected, not a bug.
+- Sprint 3 items (digest staged failure, library guard live probe,
+  login auto-unlock waited out, Lighthouse, screen reader, Sentry
+  exercised) and Sprint 4 security items were not started.
+
+### Services exercised vs code-only
+
+Exercised: local PostgreSQL 16 only. Code-only (no credentials, not
+claimed): Neon, Cloudinary, Brevo, Sentry, AI provider. The live site
+was not checked or claimed in this sprint.
+
+### Files changed (Sprint 2)
+
+- New: `src/migrations/20261208_185053.ts` (+ JSON snapshot),
+  `src/components/portal/weakest-topic.ts`,
+  `src/app/(frontend)/api/app/preferences/route.ts`,
+  `src/app/(frontend)/api/app/preferences/merge.ts`,
+  `tests/weakest-topic.test.ts`, `tests/ui-preferences.test.ts`,
+  `e2e/sprint2.spec.ts`.
+- Modified: `src/collections/Users.ts` (uiPreferences field),
+  `src/lib/validation.ts` (uiPreferencesSchema),
+  `src/lib/portal-report.ts` (classIds),
+  `src/components/portal/attention-weakest-topics.tsx`,
+  `src/app/(frontend)/portal/classes/page.tsx` (per-class links),
+  `src/components/account-welcome-tour.tsx`,
+  `src/components/portal/onboarding-checklist.tsx`,
+  `src/components/admin/ImportQuestions.tsx`,
+  `src/app/(frontend)/api/app/questions/import/route.ts`,
+  `src/components/MathInput.tsx` (toolbar keyboard pattern),
+  `src/components/admin/org-wizard-form.tsx` (theme vars),
+  `src/app/api/cron/weekly-digest/route.ts` (id-based class scoping),
+  `src/app/(frontend)/layout.tsx` (force-dynamic removed).
+- No other files changed. No temp seed data, probe specs, or temp
+  scripts left in the repo.
+
+### Demo logins (unchanged) and 5-minute click-through
+
+Logins (seeded demo password `Demo1234!`, super admin
+`admin@local.test` / `Admin1234!`): student
+`sara@demo-institute.example`, teacher
+`teacher@demo-institute.example`, orgAdmin
+`manager@demo-institute.example`, independent teacher
+`rivera@example.com`.
+
+1. (1 min) Sign in as Sara → Today → start practice (Calculus, 5
+   questions) → on a text question, Tab once into the symbol toolbar,
+   arrow to a symbol, Enter to insert, Escape back to the input.
+2. (1 min) Finish the session → summary → Mistakes → note the spaced
+   review due items.
+3. (1 min) Sign in as the teacher → Classes → click a class name →
+   class page Heatmap tab → click a cell for the detail Sheet.
+4. (1 min) Portal home → weakest-topic card (scoped by class id) →
+   Students → a student profile.
+5. (1 min) Sign in as Rivera → Settings → "Get set up" checklist →
+   Dismiss → reload → still dismissed (server-persisted). Super admin:
+   `/admin/import` → upload the CSV template with commandWord/skills/
+   estimatedMinutes → Preview shows the three columns → Confirm.
+
+### Where to continue
+
+Sprint 3 (reliability and measurement) per `SPRINT_PLAN.md`. Before
+any pilot: the user-side checklist below — note migration
+`20261208_185053` joins `20261207_214245` and `20261207_224219` in
+the re-run-`npm run migrate` instruction. A fresh zip + GitHub push
+need the user's approval for that specific push (unchanged rule).

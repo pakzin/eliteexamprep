@@ -16,6 +16,9 @@ export interface PortalStudentReport {
   email: string
   status: string
   classes: string[]
+  /** Class ids parallel to `classes` (names). Membership checks must use
+   * ids, never names: duplicate class names in one org would merge. */
+  classIds: string[]
   attempts: number
   accuracy: number | null
   lastActivityAt: string | null
@@ -126,6 +129,7 @@ export async function loadPortalReport(
       email: student.email,
       status: student.status,
       classes: classes.filter((c) => (c.students ?? []).some((s: unknown) => idOf(s) === sid)).map((c) => c.name),
+      classIds: classes.filter((c) => (c.students ?? []).some((s: unknown) => idOf(s) === sid)).map((c) => String(c.id)),
       attempts: mine.length,
       accuracy,
       lastActivityAt: mine[0]?.attemptedAt ?? null,

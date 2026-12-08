@@ -186,6 +186,21 @@ export const teacherNotesSchema = z.object({
 
 export type TeacherNotesInput = z.infer<typeof teacherNotesSchema>
 
+/**
+ * Per-user UI state persisted server-side (Sprint 2): welcome-tour seen
+ * and onboarding-checklist dismissal. Partial updates merge: each key is
+ * optional, unknown keys are rejected, and the stored value is always the
+ * merge of the previous preferences with the validated patch.
+ */
+export const uiPreferencesSchema = z
+  .object({
+    tourSeen: z.boolean().optional(),
+    onboardingDismissed: z.boolean().optional(),
+  })
+  .strict()
+
+export type UiPreferencesInput = z.infer<typeof uiPreferencesSchema>
+
 export const forgotPasswordSchema = z.object({
   email: z.string().email('Enter a valid email address.'),
 })

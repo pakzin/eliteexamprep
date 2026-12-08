@@ -181,6 +181,18 @@ export interface User {
    * Private notes for teachers/org admins about this student. Never shown to the student.
    */
   teacherNotes?: string | null;
+  /**
+   * Per-user UI state: welcome-tour seen and onboarding-checklist dismissal. Written only by the app for the signed-in user; never shown to other users.
+   */
+  uiPreferences?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1000,6 +1012,7 @@ export interface UsersSelect<T extends boolean = true> {
   status?: T;
   examDate?: T;
   teacherNotes?: T;
+  uiPreferences?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
