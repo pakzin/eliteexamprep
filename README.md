@@ -101,10 +101,11 @@ only published items reach students:
   `POST /api/app/study/complete` (one completion per student per item).
   Progress (quiz latest/best scores, completions) shows on the student
   dashboard and in portal class progress (including CSV export).
-- The **AI study assistant** and **OCR/LLM file extraction** from the
-  prototype are not implemented here: they belong to the hosted backend
-  behind the `/api/lms` contract (partners' scope) and appear disabled with
-  a clear message.
+- The **AI study assistant** from the prototype is not implemented here: it
+  belongs to the hosted backend behind the `/api/lms` contract (partners'
+  scope) and appears disabled with a clear message. Paper OCR *is*
+  implemented in this app — see [Paper OCR](#paper-ocr) below; that
+  supersedes the earlier note that file extraction was partners' scope.
 
 ## Practice loop (students)
 
@@ -132,6 +133,41 @@ only published items reach students:
   Super admins can bulk-import questions at `/admin/import` (CSV/JSON,
   preview with validation errors, upsert by slug) or via the template
   from `GET /api/app/questions/template`.
+
+## Paper OCR
+
+Super-admin-only, at **`/admin/ocr`** (linked from `/admin/import`).
+Upload a past-paper PDF or a photo of a page; the text is read in the
+browser — digital PDFs use their embedded text layer (pdfjs-dist),
+scanned pages are rendered and read with Tesseract OCR
+(tesseract.js, English) — or paste the paper text, or try the labelled
+sample paper. The parser (`src/lib/ocr-parser.ts`, unit-tested) splits
+the text into questions, reads `(a)/(b)` parts, `[n]` / `[Total: n]`
+marks, command words and MCQ options, and can apply a pasted mark
+scheme (`1. 3`, `2(a) 6x - 5`) as *suggested* answers.
+
+Every extracted question is reviewed and edited before anything is
+saved: stem, parts (each with its own answer type, marks and answer),
+topic, answer type, correct answer, marks, difficulty, command word,
+skills and estimated minutes, with a confidence score, its reasons,
+and the raw extracted text beside it. Rows without a topic or a
+correct answer are blocked from saving — OCR never invents answers.
+From the review screen a super admin can **download or copy the
+questions as JSON** (the same shape the importer and the seed files
+use: slug, topicSlug, text, answerType, correctAnswer, marks,
+difficulty, commandWord, skills, estimatedMinutes, hints,
+workedSolution, options, parts, paperSlug), **save them straight
+into the `questions` schema** through the same super-admin-only
+import route `/admin/import` uses (upsert by slug), or **paste JSON
+directly** in the same view for preview-then-confirm import. The
+Questions collection itself remains editable at
+`/admin/collections/questions`.
+
+No new collection, migration, or environment variable: questions go
+into the existing `questions` collection, and the OCR/PDF libraries
+load their workers and language data from a CDN at runtime, so
+extraction needs an internet connection in the browser. If extraction
+cannot run, the paste-text path still works in full.
 
 ## Teacher tools (`/portal`)
 

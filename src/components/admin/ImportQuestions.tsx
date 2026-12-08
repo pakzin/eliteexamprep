@@ -117,7 +117,8 @@ export default function ImportQuestions() {
         commandWord, skills, estimatedMinutes, hints, workedSolution, options.
       </p>
       <p>
-        <a href="/api/app/questions/template">Download the CSV template</a>
+        <a href="/api/app/questions/template">Download the CSV template</a> ·{' '}
+        <a href="/admin/ocr">Extract questions from a past paper (PDF / photo OCR)</a>
       </p>
 
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '16px 0', alignItems: 'center' }}>

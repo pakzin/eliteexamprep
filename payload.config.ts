@@ -53,6 +53,10 @@ export default buildConfig({
           Component: '@/components/admin/ImportQuestions',
           path: '/import',
         },
+        ocrImport: {
+          Component: '@/components/admin/OcrImport',
+          path: '/ocr',
+        },
         createOrganization: {
           Component: '@/components/admin/org-wizard-view',
           path: '/create-organization',

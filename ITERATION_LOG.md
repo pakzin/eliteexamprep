@@ -2227,3 +2227,47 @@ any pilot: the user-side checklist below — note migration
 `20261208_185053` joins `20261207_214245` and `20261207_224219` in
 the re-run-`npm run migrate` instruction. A fresh zip + GitHub push
 need the user's approval for that specific push (unchanged rule).
+
+## Paper OCR — extract questions from past papers (2026-12-08)
+
+Built at the user's direct request on 2026-12-08, superseding the
+earlier division of work under which OCR/file extraction was
+partners' scope. The AI study assistant remains partners' scope and
+is unchanged.
+
+What was built:
+- `src/lib/ocr-parser.ts` — pure parsing: clean OCR text (ligatures,
+  hyphen breaks, page furniture), split into numbered questions,
+  (a)/(b) parts, `[n]` / `[Total: n]` marks, command words, MCQ
+  options, confidence score + reasons, mark-scheme answer extraction
+  and application, and conversion to the importer/seed JSON shape.
+- `src/lib/ocr-engine.ts` — browser-only extraction: pdfjs-dist text
+  layer first, Tesseract OCR fallback per scanned page, images OCR'd
+  directly. Both libraries load dynamically and fetch workers /
+  language data from a CDN at runtime; no key, no new env var.
+- `src/components/admin/OcrImport.tsx` at `/admin/ocr` (registered in
+  `payload.config.ts`, linked from `/admin/import`): source step
+  (file / paste / sample), mark-scheme paste, per-question review and
+  edit (stem, parts, topic, answer type, correct answer, marks,
+  difficulty, command word, skills, estimated minutes, MCQ options,
+  confidence + raw text), Download/Copy JSON, Save to the `questions`
+  schema via the existing super-admin-only import route (upsert by
+  slug), and a paste-JSON-direct preview/confirm section.
+- No new collection and no migration: extracted questions are saved
+  into the existing `questions` collection, whose access rules
+  (superAdmin-only create/update) already cover the save route.
+- `tests/ocr-parser.test.ts` — 15 tests: cleaning, splitting,
+  parts/marks, MCQ options, command words, mark-scheme answers,
+  JSON shape and row validation.
+
+What was tested, in this run: `tsc --noEmit` clean; Vitest
+255/255 across 23 files (240/240 before, +15 OCR tests); production
+build (see below). The parser was run against its own sample paper
+in tests (3 drafts: single, multi-part, MCQ). NOT exercised: real
+OCR in a browser (no scanned PDF was OCR'd end to end in this run —
+Tesseract's CDN language-data load and pdfjs-dist's CDN worker were
+not fetched), the `/admin/ocr` page in a live browser, or saving an
+OCR row against a live database. The paste-text + sample path is the
+part that works with no network dependency beyond the page itself.
+Before a pilot, open `/admin/ocr` on the live site, run the sample,
+then a real past-paper PDF, and save one reviewed question.
