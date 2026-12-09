@@ -1,5 +1,5 @@
 import type { CollectionConfig, PayloadRequest, Where } from 'payload'
-import { auditIp, writeAuditLog } from '../lib/audit'
+import { auditContext, writeAuditLog } from '../lib/audit'
 import { idOf } from '../lib/access-rules'
 import {
   resolvePlacement,
@@ -157,13 +157,13 @@ export const LearningContents: CollectionConfig = {
         description:
           'Versioned content document (schema elite-exam-prep/learning-content v1). Validated on save; quiz answer keys live here and are never sent to students. Prefer the Import learning content view for JSON files.',
       },
-      access: { read: ({ req }) => req.user?.role !== 'student' },
+      access: { read: ({ req }) => req.user?.role === 'superAdmin' || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher' },
     },
     {
       name: 'publishedSnapshot',
       type: 'json',
       admin: { readOnly: true, description: 'Immutable snapshot taken at publish time. This is what students see.' },
-      access: { read: ({ req }) => req.user?.role !== 'student' },
+      access: { read: ({ req }) => req.user?.role === 'superAdmin' || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher' },
     },
     { name: 'revision', type: 'number', required: true, defaultValue: 0, min: 0, admin: { readOnly: true } },
     { name: 'publishedAt', type: 'date', admin: { readOnly: true } },
@@ -249,15 +249,13 @@ export const LearningContents: CollectionConfig = {
         const wasPublished = previousDoc?.status === 'published'
         if (doc?.status === 'published' && !wasPublished) {
           await writeAuditLog(req.payload, {
-            actorId: req.user?.id ? String(req.user.id) : null,
-            actorRole: req.user?.role ?? null,
+            ...auditContext(req),
             organizationId: null,
             action: 'content.published',
             targetType: 'learningContents',
             targetId: String(doc.id),
             before: { status: previousDoc?.status ?? null },
             after: { status: 'published', slug: doc.slug },
-            ip: auditIp(req),
           })
         }
         return doc

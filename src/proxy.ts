@@ -10,14 +10,17 @@ import { NextResponse, type NextRequest } from 'next/server'
  * (or `/portal`) because a server layout cannot see the pathname;
  * this proxy sees the request URL, so it can preserve it.
  *
- * This is an optimistic presence check only: it looks for the
- * Payload JWT cookie (`payload-token`, default `payload` prefix —
- * no cookiePrefix override exists in the config, verified live via
- * the Set-Cookie header). An expired-but-present token still falls
- * through to the layout redirect, which sends the user to
- * `/login?next=/app` (or `/portal`). The layouts and the LoginForm
- * remain the authorization enforcement points — the proxy never
- * grants access.
+ * Presence-only by design: a `payload-token` cookie passes through
+ * and the page layouts remain the authorization enforcement points
+ * (they validate the session with Payload itself). Sprint 4 tried
+ * verifying the JWT here (hand-rolled HS256, unit-proven against
+ * hand-signed tokens), but the live probe failed: tokens Payload
+ * itself accepts via /api/users/me could not be verified externally
+ * with the secret as Next loads it, for a cause that could not be
+ * determined without handling the secret value. Verifying here
+ * would have bounced every signed-in user to /login, so the change
+ * was reverted rather than shipped. Do not re-add verification
+ * without a live probe proving a real Payload token passes.
  */
 export function proxy(request: NextRequest) {
   const token = request.cookies.get('payload-token')?.value

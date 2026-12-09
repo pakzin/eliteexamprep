@@ -163,6 +163,16 @@ directly** in the same view for preview-then-confirm import. The
 Questions collection itself remains editable at
 `/admin/collections/questions`.
 
+The OCR view also exports the reviewed paper as a `paper`-kind
+learning-content JSON document (title, exam and subject labels, year,
+questions with marks and subparts, no answer keys) for import at
+`/admin/import-learning-content`, where it renders as an interactive
+past paper in `/app/study`. A Content tools card on the admin
+overview (`/admin/overview`) links to the OCR page, the question
+importer, the learning-content importer, the student preview and the
+organization wizard, so each tool is reachable from where super
+admins land.
+
 No new collection, migration, or environment variable: questions go
 into the existing `questions` collection, and the OCR/PDF libraries
 load their workers and language data from a CDN at runtime, so
@@ -218,6 +228,27 @@ cannot run, the paste-text path still works in full.
   tokens/latency to `aiRequests` (20 requests per student per day). With
   no key the buttons are hidden and the UI says AI hints are not part of
   this preview. The provider was not exercised in this workspace (no key).
+
+## AI Tutor (`/app/tutor`, student-facing only)
+
+- **Guidance first, chat second.** The Tutor tab shows a "What to do
+  next" list computed from the student's own data — in-progress
+  session, overdue assignments, due spaced reviews, weakest topic,
+  unresolved mistakes — with deep links into existing pages
+  (`src/lib/tutor.ts`, pure and tested; no LLM needed). The list is
+  scoped to the student's live grants: only their institute's exams.
+- **Chat** (`POST /api/app/tutor/chat`) goes through the same server
+  AI gateway as hints (`src/lib/ai-gateway.ts`, unchanged): 20
+  messages per student per day, Zod-validated body, leak-checked.
+  With no `AI_API_KEY` it returns 503 and the tab says plainly the
+  tutor is not switched on yet — the guidance still works. The
+  route never loads question data, so no answers or keys can leak
+  into a prompt. Context rule: quiz context gets hints only, never
+  answers; lecture/notes context may be explained fully.
+- **No new variables**: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`
+  already exist in `.env.example`. The LLM chat was not exercised
+  live (no key). No teacher view in this round, by design — see
+  `TUTOR_REQUIREMENTS.md`.
 
 ## Design system and app shell
 

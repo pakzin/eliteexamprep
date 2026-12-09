@@ -49,5 +49,8 @@ test('landing page shows real screenshots and signs Sara in to Today', async ({ 
   await loginAs(page, STUDENT)
   await dismissTour(page)
   await page.waitForURL('**/app')
-  await expect(page.getByText(/Welcome back, Sara/)).toBeVisible()
+  // Heading role (not getByText): Next's route announcer
+  // (__next-route-announcer__) echoes the heading text, so a text
+  // locator resolves to two elements and fails strict mode.
+  await expect(page.getByRole('heading', { name: /Welcome back, Sara/ })).toBeVisible()
 })

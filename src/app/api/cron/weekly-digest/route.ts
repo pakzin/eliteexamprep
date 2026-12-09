@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { buildWeeklyDigest } from '@/lib/digest'
+import { runOrgDigests } from '@/lib/digest-run'
 import { sendEmail } from '@/lib/email'
 import { formatDate } from '@/lib/format-date'
 import { getPayloadClient } from '@/lib/payload'
 import { loadPortalReport } from '@/lib/portal-report'
+import { secretsEqual } from '@/lib/secret-compare'
 import { idOf } from '@/lib/access-rules'
 
 /**
@@ -15,7 +17,10 @@ import { idOf } from '@/lib/access-rules'
 function authorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
   if (!secret) return false
-  return request.headers.get('authorization') === `Bearer ${secret}`
+  const header = request.headers.get('authorization')
+  if (!header?.startsWith('Bearer ')) return false
+  // Timing-safe compare (Sprint 4, S9): no `===` on secrets.
+  return secretsEqual(header.slice('Bearer '.length), secret)
 }
 
 async function runDigest() {
@@ -25,15 +30,12 @@ async function runDigest() {
   const weekLabel = `${formatDate(weekAgo)} – ${formatDate(now)}`
 
   const orgs: any[] = (await payload.find({ collection: 'organizations', limit: 200, depth: 0, overrideAccess: true })).docs
-  let sent = 0
-  let skipped = 0
-  let failed = 0
-  const perOrg: { org: string; recipients: number; sent: boolean }[] = []
 
   // Per-org isolation (Phase 5): one failing org must not abort
-  // the whole run. Failures are recorded and reported.
-  for (const org of orgs) {
-    try {
+  // the whole run. Failures are recorded and reported. The loop and
+  // counting live in runOrgDigests (src/lib/digest-run.ts) so the
+  // failure path is unit-tested; this closure owns only the I/O.
+  const processOrg = async (org: any) => {
     const orgId = String(org.id)
     const report = await loadPortalReport(payload, { organizationId: orgId, now })
     const studentIds = report.students.map((s) => s.id)
@@ -85,16 +87,13 @@ async function runDigest() {
       const ok = await sendEmail({ to: r.email, subject: digest.subject, html: digest.html, text: digest.text })
       if (ok) orgSent = true
     }
-    if (orgSent) sent += 1
-    else skipped += 1
-    perOrg.push({ org: org.name, recipients: recipients.length, sent: orgSent })
-    } catch (e) {
-      failed += 1
-      perOrg.push({ org: org.name, recipients: 0, sent: false })
-      console.error('[weekly-digest] Failed for org', org.name, e instanceof Error ? e.message : e)
-    }
+    return { recipients: recipients.length, sent: orgSent }
   }
-  return { orgs: perOrg, digestsSent: sent, digestsSkippedNoEmail: skipped, digestsFailed: failed, weekLabel }
+
+  const summary = await runOrgDigests(orgs, processOrg, (org, e) => {
+    console.error('[weekly-digest] Failed for org', org.name, e instanceof Error ? e.message : e)
+  })
+  return { ...summary, weekLabel }
 }
 
 export async function GET(request: NextRequest) {

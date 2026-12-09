@@ -5,12 +5,14 @@ import {
   detectCommandWord,
   extractMarkSchemeAnswers,
   ocrQuestionsToJson,
+  ocrRowsToPaperDocument,
   questionDraftToJson,
   SAMPLE_PAPER_TEXT,
   splitOcrIntoQuestions,
   suggestDifficulty,
   validateOcrJsonRow,
 } from '../src/lib/ocr-parser'
+import { validateLearningContent } from '../src/lib/learning-content'
 
 describe('cleanOcrText', () => {
   it('drops page furniture and repairs ligatures and hyphen breaks', () => {
@@ -138,5 +140,35 @@ describe('questionDraftToJson', () => {
     expect(suggestDifficulty(1)).toBe('easy')
     expect(suggestDifficulty(4)).toBe('medium')
     expect(suggestDifficulty(6)).toBe('hard')
+  })
+})
+
+describe('ocrRowsToPaperDocument', () => {
+  it('builds a valid paper-kind learning-content document', () => {
+    const drafts = splitOcrIntoQuestions(SAMPLE_PAPER_TEXT)
+    const rows = ocrQuestionsToJson(drafts, { slugPrefix: 'sample-paper', topicSlug: 'algebra' })
+    const doc = ocrRowsToPaperDocument(rows, {
+      title: 'Sample Paper 1',
+      exam: 'A-Level',
+      subject: 'Mathematics',
+      year: 2024,
+    })
+    const { content, issues } = validateLearningContent(doc)
+    expect(issues).toEqual([])
+    expect(content?.kind).toBe('paper')
+    expect(doc.questions).toHaveLength(3)
+    expect(doc.questions[1].subparts).toHaveLength(2)
+    expect(doc.questions[1].marks).toBe(4)
+    // Paper documents carry no answer keys.
+    expect(JSON.stringify(doc)).not.toContain('correctAnswer')
+  })
+
+  it('fails learning-content validation without exam/subject', () => {
+    const drafts = splitOcrIntoQuestions('1. Solve x + 2 = 5. [2]')
+    const rows = ocrQuestionsToJson(drafts, { slugPrefix: 'p1', topicSlug: 'algebra' })
+    const { issues } = validateLearningContent(
+      ocrRowsToPaperDocument(rows, { title: 'Paper', exam: '', subject: '', year: 2024 }),
+    )
+    expect(issues.length).toBeGreaterThan(0)
   })
 })

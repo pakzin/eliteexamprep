@@ -7,6 +7,7 @@ import {
   Bell,
   BookOpen,
   Bookmark,
+  Bot,
   CalendarDays,
   ChartColumn,
   ChevronRight,
@@ -46,8 +47,15 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { activeMainItem, activeSubItem, navItemMatches, type NavItemLike } from '@/lib/nav'
 
-export type ShellNavItem = { href: string; label: string; icon: ShellIcon }
+export type ShellNavItem = {
+  href: string
+  label: string
+  icon: ShellIcon
+  children?: ShellNavItem[]
+  activePrefixes?: string[]
+}
 export type ShellIcon =
   | 'home'
   | 'practice'
@@ -66,6 +74,7 @@ export type ShellIcon =
   | 'progress'
   | 'audit'
   | 'study'
+  | 'tutor'
 
 const ICONS: Record<ShellIcon, React.ComponentType<{ className?: string }>> = {
   home: Home,
@@ -85,6 +94,7 @@ const ICONS: Record<ShellIcon, React.ComponentType<{ className?: string }>> = {
   progress: ChartColumn,
   audit: ClipboardList,
   study: BookOpen,
+  tutor: Bot,
 }
 
 export type ShellNotification = { id: string; title: string; detail: string; href: string }
@@ -154,14 +164,17 @@ export function AppShell({
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  const isActive = (href: string) =>
-    href === '/app' || href === '/portal' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+  // Only main tabs are shown in the sidebar, sheet and bottom bar. The
+  // active main tab's sub-options appear in the secondary tab bar
+  // under the header (see below), so nothing is hidden, just staged.
+  const activeMain = activeMainItem(nav, pathname)
+  const activeSub = activeSubItem(activeMain, pathname)
 
   const navList = (onNavigate?: () => void) => (
     <nav aria-label="Main navigation" className="flex flex-col gap-1">
       {nav.map((item) => {
         const Icon = ICONS[item.icon]
-        const active = isActive(item.href)
+        const active = navItemMatches(item as NavItemLike, pathname)
         const link = (
           <Link
             key={item.href}
@@ -178,6 +191,9 @@ export function AppShell({
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
             {!collapsed && <span className="truncate">{item.label}</span>}
+            {!collapsed && item.children && item.children.length > 0 && (
+              <ChevronRight className="text-sidebar-foreground/50 ml-auto size-4 shrink-0" aria-hidden="true" />
+            )}
           </Link>
         )
         if (collapsed) {
@@ -347,6 +363,35 @@ export function AppShell({
             </div>
           </header>
 
+          {/* Secondary tab bar: only the active main tab's sub-options. */}
+          {activeMain && activeMain.children && activeMain.children.length > 0 && (
+            <nav
+              aria-label={`${activeMain.label} sections`}
+              className="bg-background/80 sticky top-14 z-30 border-b backdrop-blur"
+            >
+              <div className="mx-auto flex w-full max-w-[1200px] gap-1 overflow-x-auto px-4 py-2 md:px-6">
+                {activeMain.children.map((child) => {
+                  const childActive = activeSub?.href === child.href
+                  return (
+                    <Link
+                      key={child.href}
+                      href={child.href}
+                      aria-current={childActive ? 'page' : undefined}
+                      className={cn(
+                        'shrink-0 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
+                        childActive
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                      )}
+                    >
+                      {child.label}
+                    </Link>
+                  )
+                })}
+              </div>
+            </nav>
+          )}
+
           {/* Page content */}
           <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 pb-24 md:px-6 md:py-8 md:pb-8">{children}</main>
         </div>
@@ -361,7 +406,7 @@ export function AppShell({
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${bottomNav.length}, minmax(0, 1fr))` }}>
             {bottomNav.map((item) => {
               const Icon = ICONS[item.icon]
-              const active = isActive(item.href)
+              const active = navItemMatches(item as NavItemLike, pathname)
               return (
                 <li key={item.href}>
                   <Link

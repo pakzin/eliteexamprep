@@ -84,19 +84,47 @@ export const Assignments: CollectionConfig = {
       }
       return false
     },
-    create: ({ req, data }) => {
+    create: async ({ req, data }) => {
       const actor = actorFromReq(req)
       if (!actor) return false
       if (actor.role === 'superAdmin') return true
       if (actor.role !== 'orgAdmin' && actor.role !== 'teacher') return false
-      return idOf((data as { organization?: unknown } | undefined)?.organization) === actor.organizationId
+      if (idOf((data as { organization?: unknown } | undefined)?.organization) !== actor.organizationId) return false
+      // Sprint 4 (G3): teachers may create only for classes they
+      // teach, and the class must belong to the same org. The app
+      // route enforces the same check; the REST surface must too.
+      const classId = idOf((data as { class?: unknown } | undefined)?.class)
+      if (!classId) return false
+      const klass: any = await req.payload
+        .findByID({ collection: 'classes', id: classId, depth: 0, overrideAccess: true })
+        .catch(() => null)
+      if (!klass || idOf(klass.organization) !== actor.organizationId) return false
+      if (actor.role === 'teacher') {
+        const teachers = (klass.teachers ?? []).map((t: unknown) => String(idOf(t) ?? t))
+        if (!teachers.includes(actor.id)) return false
+      }
+      return true
     },
-    update: ({ req }) => {
+    update: async ({ req }) => {
       const actor = actorFromReq(req)
       if (!actor) return false
       if (actor.role === 'superAdmin') return true
-      if ((actor.role === 'orgAdmin' || actor.role === 'teacher') && actor.organizationId) {
+      if (!actor.organizationId) return false
+      if (actor.role === 'orgAdmin') {
         return { organization: { equals: actor.organizationId } } as Where
+      }
+      // Sprint 4 (G3): teachers update only assignments of classes
+      // they teach (previously any class in their org).
+      if (actor.role === 'teacher') {
+        const classes = await req.payload.find({
+          collection: 'classes',
+          where: { teachers: { contains: actor.id } },
+          limit: 100,
+          depth: 0,
+          overrideAccess: true,
+        })
+        const ids = classes.docs.map((c) => String(c.id))
+        return { and: [{ organization: { equals: actor.organizationId } }, { class: { in: ids } }] } as Where
       }
       return false
     },

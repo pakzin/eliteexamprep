@@ -14,12 +14,10 @@ import { Completions, LearningContents, Lectures, QuizAttempts } from '../src/co
 import { Users } from '../src/collections/Users'
 import {
   canAccessAuditLog,
-  canAccessOrgRow,
   canAccessOwnPracticeRow,
-  canAccessOwnRow,
   canInviteStudent,
+  canReadAssignment,
   canSeeStudent,
-  canStudentReadAssignment,
   canStudentReadContent,
   canStudentReadQuestion,
   enforceSeatLimit,
@@ -176,44 +174,6 @@ describe('collection inventory', () => {
   })
 })
 
-describe('org-row and own-row helpers', () => {
-  it('canAccessOrgRow: superAdmin everything, same-org staff/students only, nulls denied', () => {
-    expect(canAccessOrgRow(superAdmin, 'org-b')).toBe(true)
-    expect(canAccessOrgRow(superAdmin, null)).toBe(true)
-    expect(canAccessOrgRow(orgAdminA, 'org-a')).toBe(true)
-    expect(canAccessOrgRow(orgAdminA, 'org-b')).toBe(false)
-    expect(canAccessOrgRow(teacherA, 'org-a')).toBe(true)
-    expect(canAccessOrgRow(teacherA, 'org-b')).toBe(false)
-    expect(canAccessOrgRow(studentA, 'org-a')).toBe(true)
-    expect(canAccessOrgRow(orgAdminA, null)).toBe(false)
-    expect(canAccessOrgRow(orgAdminA, undefined)).toBe(false)
-    expect(canAccessOrgRow(null, 'org-a')).toBe(false)
-    expect(canAccessOrgRow(undefined, 'org-a')).toBe(false)
-    expect(canAccessOrgRow({ ...orgAdminA, organizationId: null }, 'org-a')).toBe(false)
-  })
-
-  it('canAccessOwnRow: superAdmin everything, anyone else only their own row', () => {
-    expect(canAccessOwnRow(superAdmin, 'anyone')).toBe(true)
-    expect(canAccessOwnRow(studentA, 'stu-a')).toBe(true)
-    expect(canAccessOwnRow(studentA, 'stu-a2')).toBe(false)
-    expect(canAccessOwnRow(teacherA, 'tea-a')).toBe(true)
-    expect(canAccessOwnRow(teacherA, 'stu-a')).toBe(false)
-    expect(canAccessOwnRow(studentA, null)).toBe(false)
-    expect(canAccessOwnRow(null, 'stu-a')).toBe(false)
-  })
-
-  it('canAccessOrgRow and canAccessOwnRow have no call sites in src/ (dead-rule risk)', () => {
-    // FINDING (Stream A, Phase 5): these two helpers are exported
-    // from access-rules.ts but no collection or route delegates to
-    // them, so they can drift from the enforced rules unnoticed.
-    // They are pinned here so the coordinator can wire them in or
-    // remove them deliberately. This test only documents the
-    // exports exist and behave as tested above.
-    expect(typeof canAccessOrgRow).toBe('function')
-    expect(typeof canAccessOwnRow).toBe('function')
-  })
-})
-
 describe('own-practice, audit and assignment helpers (extended)', () => {
   it('canAccessOwnPracticeRow denies null rows for every role', () => {
     expect(canAccessOwnPracticeRow(superAdmin, null)).toBe(true)
@@ -245,18 +205,22 @@ describe('own-practice, audit and assignment helpers (extended)', () => {
     expect(canAccessAuditLog(studentA, 'org-a')).toBe(false)
   })
 
-  it('canStudentReadAssignment returns true for ALL staff regardless of org or class (broader than the collection rule)', () => {
-    // FINDING (Stream A, Phase 5): this helper returns true for
-    // any orgAdmin/teacher with no org or class check, while the
-    // assignments collection read scopes teachers to their own
-    // classes and orgAdmins to their own org. The helper is also
-    // unused by any route/collection. Pinned as-is; if the
-    // coordinator wires it in, it must gain the scope checks first.
-    expect(canStudentReadAssignment(orgAdminB, 'class-1', [])).toBe(true)
-    expect(canStudentReadAssignment(teacherB, 'class-1', [])).toBe(true)
-    expect(canStudentReadAssignment(studentA, 'class-1', ['class-1'])).toBe(true)
-    expect(canStudentReadAssignment(studentA, 'class-1', [])).toBe(false)
-    expect(canStudentReadAssignment(studentA, 'class-1', ['class-9'])).toBe(false)
+  it('canReadAssignment (Sprint 4 rewrite): org first, then class scope for staff and students', () => {
+    // The old canStudentReadAssignment returned true for ANY
+    // orgAdmin/teacher with no org or class check. The rewrite
+    // denies cross-org rows for everyone and confines teachers to
+    // classes they teach and students to classes they belong to.
+    const row = { organizationId: 'org-a', classId: 'class-1' }
+    expect(canReadAssignment(superAdmin, { organizationId: 'org-b', classId: 'class-9' })).toBe(true)
+    expect(canReadAssignment(orgAdminA, row)).toBe(true)
+    expect(canReadAssignment(orgAdminB, row)).toBe(false)
+    expect(canReadAssignment(teacherA, row, { teacherClassIds: ['class-1'] })).toBe(true)
+    expect(canReadAssignment(teacherA, row, { teacherClassIds: ['class-9'] })).toBe(false)
+    expect(canReadAssignment(teacherB, row, { teacherClassIds: ['class-1'] })).toBe(false)
+    expect(canReadAssignment(studentA, row, { studentClassIds: ['class-1'] })).toBe(true)
+    expect(canReadAssignment(studentA, row, { studentClassIds: [] })).toBe(false)
+    expect(canReadAssignment(studentA, row, { studentClassIds: ['class-9'] })).toBe(false)
+    expect(canReadAssignment(null, row)).toBe(false)
   })
 
   it('canSeeStudent: students see only themselves, even in their own org', () => {
@@ -340,24 +304,30 @@ describe('student content/question boundaries', () => {
 })
 
 describe('answer stripping: pure helper vs session projection', () => {
-  it('publicQuestionView strips top-level keys for students but leaves parts keys intact', () => {
-    // The pure helper only strips top-level keys; per-part keys are
-    // stripped by publicSessionQuestion, and the direct REST path
-    // is closed by the field-level read rule on `parts` in the
-    // questions collection (Phase 5 fix for the live-proven leak:
-    // slug quadratic-parts-a-b used to return parts[0].correctAnswer
-    // to students via REST). This test pins the helper's own
-    // behaviour, which is unchanged by design.
+  it('publicQuestionView strips top-level AND per-part keys for students (Sprint 4 guard)', () => {
+    // Sprint 4: the helper now strips per-part answer keys itself
+    // while keeping part display fields, so no caller can leak part
+    // answers by forgetting to strip them. (Previously it left
+    // parts keys intact and relied on publicSessionQuestion; the
+    // direct REST path was closed by the field-level read rule on
+    // `parts` in the questions collection — Phase 5 fix for the
+    // live-proven leak: slug quadratic-parts-a-b used to return
+    // parts[0].correctAnswer to students via REST.)
     const q = {
       text: 'x?',
       correctAnswer: '3',
       workedSolution: 'Because.',
-      parts: [{ label: 'a', correctAnswer: '3', workedSolution: 'Because.' }],
+      parts: [{ label: 'a', text: 'Part a.', correctAnswer: '3', workedSolution: 'Because.', marks: 2 }],
     }
     const stripped = publicQuestionView(q, { role: 'student' })
     expect('correctAnswer' in stripped).toBe(false)
     expect('workedSolution' in stripped).toBe(false)
-    expect((stripped.parts as { correctAnswer: string }[])[0].correctAnswer).toBe('3')
+    const parts = stripped.parts as { label: string; text: string; marks: number }[]
+    expect(parts).toHaveLength(1)
+    expect(parts[0].label).toBe('a')
+    expect(parts[0].text).toBe('Part a.')
+    expect(parts[0]).not.toHaveProperty('correctAnswer')
+    expect(parts[0]).not.toHaveProperty('workedSolution')
   })
 
   it('publicSessionQuestion strips top-level AND per-part answers, and hints in timed mode', () => {
@@ -439,10 +409,11 @@ describe('field-level rules', () => {
     expect(readSolution({ req: reqOf(toFakeUser(studentA)) } as never)).toBe(false)
     expect(readCorrect({ req: reqOf(toFakeUser(teacherA)) } as never)).toBe(true)
     expect(readSolution({ req: reqOf(toFakeUser(superAdmin)) } as never)).toBe(true)
-    // Quirk pinned: with no signed-in user the check
-    // `role !== 'student'` is true; the collection read rule
-    // (false for anonymous) is what keeps anonymous reads out.
-    expect(readCorrect({ req: reqOf(null) } as never)).toBe(true)
+    // Sprint 4: the field rules are an explicit staff allowlist,
+    // so anonymous reads get no answer fields either (previously
+    // `role !== 'student'` was true with no signed-in user, and
+    // only the collection read rule kept anonymous reads out).
+    expect(readCorrect({ req: reqOf(null) } as never)).toBe(false)
     // Phase 5 fix: `parts` carries per-part answers, so it has the
     // same student-hiding read rule as the top-level keys.
     expect(readParts({ req: reqOf(toFakeUser(studentA)) } as never)).toBe(false)
@@ -506,22 +477,37 @@ describe('collection access: operations collections', () => {
 })
 
 describe('collection access: org-scoped collections', () => {
-  it('examAccess and invites: org-scoped read for every signed-in role, superAdmin-only writes', async () => {
-    for (const collection of [ExamAccess, Invites]) {
-      const read = (collection.access as { read: unknown }).read
-      expect(await callAccess(read, toFakeUser(superAdmin))).toBe(true)
-      expect(await callAccess(read, toFakeUser(orgAdminA))).toEqual({ organization: { equals: 'org-a' } })
-      // Pinned breadth: students and teachers also get the
-      // org-scoped Where on these collections (invites rows carry
-      // emails; the token field itself is superAdmin-only).
-      expect(await callAccess(read, toFakeUser(studentA))).toEqual({ organization: { equals: 'org-a' } })
-      expect(await callAccess(read, toFakeUser(teacherA))).toEqual({ organization: { equals: 'org-a' } })
-      expect(await callAccess(read, null)).toBe(false)
-      expect(await callAccess(read, { id: 'x', role: 'orgAdmin', organization: null })).toBe(false)
-      for (const op of ['create', 'update', 'delete'] as const) {
-        expect(await callAccess((collection.access as Record<string, unknown>)[op], toFakeUser(superAdmin))).toBe(true)
-        expect(await callAccess((collection.access as Record<string, unknown>)[op], toFakeUser(orgAdminA))).toBe(false)
-      }
+  it('examAccess: org-scoped read for every signed-in role, superAdmin-only writes', async () => {
+    const read = (ExamAccess.access as { read: unknown }).read
+    expect(await callAccess(read, toFakeUser(superAdmin))).toBe(true)
+    expect(await callAccess(read, toFakeUser(orgAdminA))).toEqual({ organization: { equals: 'org-a' } })
+    // Pinned breadth: students and teachers also get the
+    // org-scoped Where on examAccess (grants carry seat limits,
+    // not secrets).
+    expect(await callAccess(read, toFakeUser(studentA))).toEqual({ organization: { equals: 'org-a' } })
+    expect(await callAccess(read, toFakeUser(teacherA))).toEqual({ organization: { equals: 'org-a' } })
+    expect(await callAccess(read, null)).toBe(false)
+    expect(await callAccess(read, { id: 'x', role: 'orgAdmin', organization: null })).toBe(false)
+    for (const op of ['create', 'update', 'delete'] as const) {
+      expect(await callAccess((ExamAccess.access as Record<string, unknown>)[op], toFakeUser(superAdmin))).toBe(true)
+      expect(await callAccess((ExamAccess.access as Record<string, unknown>)[op], toFakeUser(orgAdminA))).toBe(false)
+    }
+  })
+
+  it('invites: staff-only org-scoped read (Sprint 4, G1), superAdmin-only writes', async () => {
+    const read = (Invites.access as { read: unknown }).read
+    expect(await callAccess(read, toFakeUser(superAdmin))).toBe(true)
+    expect(await callAccess(read, toFakeUser(orgAdminA))).toEqual({ organization: { equals: 'org-a' } })
+    expect(await callAccess(read, toFakeUser(teacherA))).toEqual({ organization: { equals: 'org-a' } })
+    // Students must not enumerate pending invites org-wide; the
+    // token field itself stays superAdmin-only. Acceptance never
+    // reads via REST (hash-compare + overrideAccess).
+    expect(await callAccess(read, toFakeUser(studentA))).toBe(false)
+    expect(await callAccess(read, null)).toBe(false)
+    expect(await callAccess(read, { id: 'x', role: 'orgAdmin', organization: null })).toBe(false)
+    for (const op of ['create', 'update', 'delete'] as const) {
+      expect(await callAccess((Invites.access as Record<string, unknown>)[op], toFakeUser(superAdmin))).toBe(true)
+      expect(await callAccess((Invites.access as Record<string, unknown>)[op], toFakeUser(orgAdminA))).toBe(false)
     }
   })
 
@@ -759,7 +745,7 @@ describe('collection access: practice sessions, review items, assignments', () =
     }
   })
 
-  it('assignments: orgAdmin whole org, teacher own classes, student own classes, students cannot write', async () => {
+  it('assignments: orgAdmin whole org, teacher own classes (create + update, Sprint 4 G3), student own classes, students cannot write', async () => {
     const read = (Assignments.access as { read: unknown }).read
     const classesPayload = { find: async () => ({ docs: [{ id: 'class-1' }] }) }
     expect(await callAccess(read, toFakeUser(superAdmin))).toBe(true)
@@ -775,13 +761,52 @@ describe('collection access: practice sessions, review items, assignments', () =
     ).toBe(false)
     expect(await callAccess(read, null)).toBe(false)
     const create = (Assignments.access as { create: unknown }).create
+    const classesForCreate = {
+      find: async () => ({ docs: [{ id: 'class-1' }] }),
+      findByID: async ({ id }: { id: string }) =>
+        id === 'class-1'
+          ? { id: 'class-1', organization: 'org-a', teachers: ['tea-a'] }
+          : null,
+    }
     expect(await callAccess(create, toFakeUser(superAdmin), { data: { organization: 'org-b' } })).toBe(true)
-    expect(await callAccess(create, toFakeUser(orgAdminA), { data: { organization: 'org-a' } })).toBe(true)
-    expect(await callAccess(create, toFakeUser(teacherA), { data: { organization: 'org-a' } })).toBe(true)
-    expect(await callAccess(create, toFakeUser(teacherA), { data: { organization: 'org-b' } })).toBe(false)
+    // Sprint 4 (G3): create requires a class in the same org, and
+    // teachers only for classes they teach.
+    expect(
+      await callAccess(create, toFakeUser(orgAdminA), {
+        payload: classesForCreate,
+        data: { organization: 'org-a', class: 'class-1' },
+      }),
+    ).toBe(true)
+    expect(
+      await callAccess(create, toFakeUser(orgAdminA), {
+        payload: classesForCreate,
+        data: { organization: 'org-a' },
+      }),
+    ).toBe(false)
+    expect(
+      await callAccess(create, toFakeUser(teacherA), {
+        payload: classesForCreate,
+        data: { organization: 'org-a', class: 'class-1' },
+      }),
+    ).toBe(true)
+    expect(
+      await callAccess(create, toFakeUser(teacherA), {
+        payload: classesForCreate,
+        data: { organization: 'org-a', class: 'class-2' },
+      }),
+    ).toBe(false)
+    expect(
+      await callAccess(create, toFakeUser(teacherA), {
+        payload: classesForCreate,
+        data: { organization: 'org-b', class: 'class-1' },
+      }),
+    ).toBe(false)
     expect(await callAccess(create, toFakeUser(studentA), { data: { organization: 'org-a' } })).toBe(false)
     const update = (Assignments.access as { update: unknown }).update
-    expect(await callAccess(update, toFakeUser(teacherA))).toEqual({ organization: { equals: 'org-a' } })
+    expect(await callAccess(update, toFakeUser(teacherA), { payload: classesPayload })).toEqual({
+      and: [{ organization: { equals: 'org-a' } }, { class: { in: ['class-1'] } }],
+    })
+    expect(await callAccess(update, toFakeUser(orgAdminA))).toEqual({ organization: { equals: 'org-a' } })
     expect(await callAccess(update, toFakeUser(studentA))).toBe(false)
     const del = (Assignments.access as { delete: unknown }).delete
     expect(await callAccess(del, toFakeUser(teacherA))).toBe(false)

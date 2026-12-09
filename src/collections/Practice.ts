@@ -19,6 +19,17 @@ import { userIdsInScope } from './Learning'
  * days on correct reviews (see src/lib/review-schedule.ts).
  */
 
+
+/**
+ * Server-written fields (Sprint 4, G2): only superAdmins may set
+ * them through REST. The session routes write every one of these
+ * with overrideAccess, so gating them closes score/answer forgery
+ * (a student PATCHing their own row to set score/maxScore/answers)
+ * without touching any server flow. Read access stays open:
+ * students read their own scores and answers in summaries.
+ */
+const serverWrittenField = ({ req }: any) => isSuperAdminReq(req)
+
 export const PracticeSessions: CollectionConfig = {
   slug: 'practiceSessions',
   admin: {
@@ -27,7 +38,9 @@ export const PracticeSessions: CollectionConfig = {
     defaultColumns: ['student', 'subject', 'mode', 'status', 'score', 'startedAt'],
   },
   fields: [
-    { name: 'student', type: 'relationship', relationTo: 'users', required: true },
+    { name: 'student', type: 'relationship', relationTo: 'users', required: true,
+    access: { update: serverWrittenField },
+  },
     { name: 'organization', type: 'relationship', relationTo: 'organizations', required: true },
     { name: 'subject', type: 'relationship', relationTo: 'subjects', required: true },
     { name: 'topics', type: 'relationship', relationTo: 'topics', hasMany: true, required: true },
@@ -47,8 +60,11 @@ export const PracticeSessions: CollectionConfig = {
       type: 'json',
       required: true,
       admin: { description: 'Ordered question ids for this session, chosen by the session builder.' },
-    },
-    { name: 'currentIndex', type: 'number', required: true, defaultValue: 0, min: 0 },
+    access: { update: serverWrittenField },
+  },
+    { name: 'currentIndex', type: 'number', required: true, defaultValue: 0, min: 0,
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
     {
       name: 'status',
       type: 'select',
@@ -59,32 +75,45 @@ export const PracticeSessions: CollectionConfig = {
         { label: 'Completed', value: 'completed' },
         { label: 'Abandoned', value: 'abandoned' },
       ],
-    },
-    { name: 'startedAt', type: 'date', required: true },
-    { name: 'completedAt', type: 'date' },
+    access: { update: serverWrittenField },
+  },
+    { name: 'startedAt', type: 'date', required: true,
+    access: { update: serverWrittenField },
+  },
+    { name: 'completedAt', type: 'date',
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
     {
       name: 'timeLimitSeconds',
       type: 'number',
       admin: { description: 'Timed mode only: total marks × 1.2 minutes.' },
-    },
-    { name: 'score', type: 'number', required: true, defaultValue: 0, min: 0 },
-    { name: 'maxScore', type: 'number', required: true, defaultValue: 0, min: 0 },
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
+    { name: 'score', type: 'number', required: true, defaultValue: 0, min: 0,
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
+    { name: 'maxScore', type: 'number', required: true, defaultValue: 0, min: 0,
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
     { name: 'assignment', type: 'relationship', relationTo: 'assignments' },
     {
       name: 'answers',
       type: 'json',
       admin: { description: 'Per-question answers: [{ questionId, response, isCorrect, marksAwarded, maxMarks }].' },
-    },
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
     {
       name: 'masteryBefore',
       type: 'json',
       admin: { description: 'Topic mastery snapshot taken when the session started.' },
-    },
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
     {
       name: 'masteryAfter',
       type: 'json',
       admin: { description: 'Topic mastery snapshot taken when the session completed.' },
-    },
+    access: { create: serverWrittenField, update: serverWrittenField },
+  },
   ],
   access: {
     read: async ({ req }) => {

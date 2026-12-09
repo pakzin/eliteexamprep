@@ -4,6 +4,7 @@ import { WelcomeTourGate } from '@/components/account-welcome-tour'
 import { getSessionUser, logoUrl } from '@/lib/auth'
 import { formatDate } from '@/lib/format-date'
 import { getLiveGrants } from '@/lib/grants'
+import { flattenNavItems } from '@/lib/nav'
 import { getPayloadClient } from '@/lib/payload'
 import { dueReviewCount } from '@/lib/sessions'
 import { idOf } from '@/lib/access-rules'
@@ -12,21 +13,31 @@ export const dynamic = 'force-dynamic'
 
 const NAV: ShellNavItem[] = [
   { href: '/app', label: 'Today', icon: 'home' },
-  { href: '/app/practice/new', label: 'Practice', icon: 'practice' },
-  { href: '/app/library', label: 'Library', icon: 'library' },
-  { href: '/app/study', label: 'Study', icon: 'study' },
-  { href: '/app/mistakes', label: 'Mistakes', icon: 'mistakes' },
-  { href: '/app/bookmarks', label: 'Bookmarks', icon: 'bookmarks' },
+  {
+    href: '/app/study',
+    label: 'Learn',
+    icon: 'study',
+    children: [
+      { href: '/app/study', label: 'Study', icon: 'study' },
+      { href: '/app/library', label: 'Library', icon: 'library' },
+    ],
+  },
+  {
+    href: '/app/practice/new',
+    label: 'Practice',
+    icon: 'practice',
+    activePrefixes: ['/app/practice'],
+    children: [
+      { href: '/app/practice/new', label: 'New session', icon: 'practice' },
+      { href: '/app/mistakes', label: 'Mistakes', icon: 'mistakes' },
+      { href: '/app/bookmarks', label: 'Bookmarks', icon: 'bookmarks' },
+    ],
+  },
+  { href: '/app/tutor', label: 'Tutor', icon: 'tutor' },
   { href: '/app/profile', label: 'Profile', icon: 'profile' },
 ]
 
-const BOTTOM_NAV: ShellNavItem[] = [
-  { href: '/app', label: 'Today', icon: 'home' },
-  { href: '/app/practice/new', label: 'Practice', icon: 'practice' },
-  { href: '/app/library', label: 'Library', icon: 'library' },
-  { href: '/app/mistakes', label: 'Mistakes', icon: 'mistakes' },
-  { href: '/app/profile', label: 'Profile', icon: 'profile' },
-]
+const BOTTOM_NAV: ShellNavItem[] = NAV
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
@@ -38,8 +49,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
   const grantBlocked = grants.length === 0
 
   const notifications: ShellNotification[] = []
-  const palette: PaletteItem[] = NAV.map((n) => ({
-    id: `nav-${n.href}`,
+  const palette: PaletteItem[] = flattenNavItems(NAV).map((n) => ({
+    id: `nav-${n.label}-${n.href}`,
     label: n.label,
     href: n.href,
     group: 'Navigation',

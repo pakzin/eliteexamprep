@@ -421,6 +421,74 @@ export function validateOcrJsonRow(row: OcrQuestionJson): string[] {
 }
 
 /**
+ * A `paper`-kind learning-content document (schema
+ * `elite-exam-prep/learning-content` v1, see
+ * src/lib/learning-content.ts), built from reviewed OCR rows. This is
+ * the bridge from an OCR'd past paper to the interactive study
+ * screens: import the downloaded JSON at
+ * `/admin/import-learning-content` and it renders as a past paper in
+ * `/app/study`, placed under its subject/lecture by the import
+ * route's `resolvePlacement` (subject + exam names must match the
+ * curriculum). Answers are deliberately not included — paper
+ * documents carry no answer keys; marking lives in the `questions`
+ * collection.
+ */
+export interface OcrPaperDocument {
+  schema: 'elite-exam-prep/learning-content'
+  schemaVersion: 1
+  kind: 'paper'
+  title: string
+  exam: string
+  subject: string
+  topic?: string
+  qualification?: string
+  level?: string
+  session?: string
+  description?: string
+  lecture?: string
+  year: number
+  instructions?: string
+  questions: {
+    label: string
+    text: string
+    marks: number
+    pages?: number[]
+    subparts?: { label: string; text: string; marks: number; pages?: number[] }[]
+  }[]
+}
+
+export function ocrRowsToPaperDocument(
+  rows: OcrQuestionJson[],
+  meta: { title: string; exam: string; subject: string; topic?: string; year: number; instructions?: string },
+): OcrPaperDocument {
+  return {
+    schema: 'elite-exam-prep/learning-content',
+    schemaVersion: 1,
+    kind: 'paper',
+    title: meta.title,
+    exam: meta.exam,
+    subject: meta.subject,
+    ...(meta.topic ? { topic: meta.topic } : {}),
+    year: meta.year,
+    ...(meta.instructions ? { instructions: meta.instructions } : {}),
+    questions: rows.map((row, i) => ({
+      label: String(i + 1),
+      text: row.text,
+      marks: row.marks,
+      ...(row.parts && row.parts.length > 0
+        ? {
+            subparts: row.parts.map((part) => ({
+              label: part.label,
+              text: part.text ?? '',
+              marks: part.marks,
+            })),
+          }
+        : {}),
+    })),
+  }
+}
+
+/**
  * Clearly-labelled sample paper text for the "Try a sample" button:
  * three questions (single, multi-part, MCQ) in the shape real
  * A-Level papers use. This is demo *input*, not seeded data.

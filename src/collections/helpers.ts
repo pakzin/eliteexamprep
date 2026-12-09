@@ -30,6 +30,21 @@ export const orgScopedAccess: Access = ({ req }) => {
   return { organization: { equals: actor.organizationId } } as Where
 }
 
+/**
+ * Like orgScopedAccess, but students are denied entirely (Sprint 4,
+ * G1): invite rows list pending emails/roles org-wide, which
+ * students have no business enumerating. OrgAdmins and teachers
+ * see only their own org's invites; superAdmins see everything.
+ */
+export const staffOrgScopedAccess: Access = ({ req }) => {
+  const actor = actorFromReq(req)
+  if (!actor) return false
+  if (actor.role === 'superAdmin') return true
+  if (actor.role === 'student') return false
+  if (!actor.organizationId) return false
+  return { organization: { equals: actor.organizationId } } as Where
+}
+
 export const superAdminOnly: Access = ({ req }) => isSuperAdminReq(req)
 
 /** Readable by any signed-in user; writes are superAdmin-only. */

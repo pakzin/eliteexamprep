@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { idOf } from '@/lib/access-rules'
+import { canReadAssignment, idOf } from '@/lib/access-rules'
 import { getSessionUser } from '@/lib/auth'
 import { getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
@@ -233,7 +233,30 @@ export async function POST(request: NextRequest) {
   let assignment: string | null = null
   if (assignmentId) {
     const a: any = await payload.findByID({ collection: 'assignments', id: assignmentId, depth: 0, overrideAccess: true }).catch(() => null)
-    if (a && idOf(a.organization) === user.organizationId) assignment = String(a.id)
+    if (a) {
+      // Link only assignments the student may actually read: same
+      // org AND one of their classes (canReadAssignment, Sprint 4).
+      // An assignment from another class/org is silently unlinked
+      // rather than rejected, so a stale dashboard link cannot break
+      // session creation.
+      const myClasses: any[] = (
+        await payload.find({
+          collection: 'classes',
+          where: { students: { contains: user.id } },
+          limit: 100,
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).docs
+      const actor = { id: user.id, role: user.role, organizationId: user.organizationId }
+      if (
+        canReadAssignment(actor, { organizationId: idOf(a.organization), classId: idOf(a.class) ?? '' }, {
+          studentClassIds: myClasses.map((c) => String(c.id)),
+        })
+      ) {
+        assignment = String(a.id)
+      }
+    }
   }
 
   const session: any = await payload.create({

@@ -2271,3 +2271,389 @@ OCR row against a live database. The paste-text + sample path is the
 part that works with no network dependency beyond the page itself.
 Before a pilot, open `/admin/ocr` on the live site, run the sample,
 then a real past-paper PDF, and save one reviewed question.
+
+Pushed and deployed 2026-12-08: snapshot push of 299 UTF-8 files to
+`pakzin/eliteexamprep` main, commit `89552b29` (6 binary images and
+the deleted `SignOutButton.tsx` excluded, as in previous pushes; the
+GitHub copies remain). Vercel deployment `dpl_HpEz9FU4J9oYxYZ33UkzK9RLLZBc`
+from that commit reached READY; `/api/health` and `/admin/ocr` both
+return HTTP 200. The OCR view itself has still not been opened
+signed in as a super admin, and no real paper has been OCR'd live —
+that check is still open.
+
+## OCR UI polish + study-paper bridge (2026-12-08)
+
+At the user's request ("better UI, implemented where needed; place
+objects where they need to be"), the OCR view was polished and wired
+into the places super admins actually work from:
+
+- Drag-and-drop paper upload with a file chip and Clear, a 3-step
+  indicator (Source → Review → Save), a progress bar during
+  extraction, live "Still needed" warnings on each review row, and
+  the save/download/copy actions repeated at the top of the review
+  list so they are reachable without scrolling.
+- A Content tools card on the admin overview (`/admin/overview`)
+  linking to `/admin/ocr`, `/admin/import`,
+  `/admin/import-learning-content`, `/admin/content-preview` and
+  `/admin/create-organization`.
+- OCR → interactive screens: `ocrRowsToPaperDocument` in
+  `src/lib/ocr-parser.ts` converts reviewed rows into a `paper`-kind
+  `elite-exam-prep/learning-content` v1 document, downloadable from
+  the OCR view and importable at `/admin/import-learning-content`;
+  placement under subject/lecture is the import route's existing
+  `resolvePlacement` (exam/subject names matched to the curriculum).
+  Paper documents carry no answer keys; marking stays in the
+  `questions` collection.
+
+Verified this run: `tsc --noEmit` clean, Vitest 257/257 across 23
+files (255 before, +2 paper-document tests, validated through
+`validateLearningContent`), production build passes. NOT exercised:
+the polished view in a live browser, or a real OCR → paper import
+end to end. The JSON-schema question was answered from the code:
+yes — quizzes, notes, lectures and papers are already JSON documents
+in Payload (`learningContents`, schema v1 in
+`src/lib/learning-content.ts`), rendered interactively at
+`/app/study` (quiz runner with server grading, lectures/notes with
+completion tracking); see the README study-content section.
+
+## Grouped navigation: main tabs, sub-options on demand (2026-12-08)
+
+At the user's request ("only show main tabs, then their sub
+options; not overwhelming"), the student app and teacher portal
+shells were simplified to grouped navigation:
+
+- `src/lib/nav.ts` (new, pure + tested): section-root exact
+  matching for `/app`/`/portal`, prefix matching below, active-main
+  and active-sub resolution, and flattening for search.
+- `AppShell`: the sidebar, mobile sheet and bottom tab bar show
+  main tabs only (a chevron marks tabs that have sub-options); the
+  active main tab's sub-options render as one secondary pill bar
+  under the header. Cmd/Ctrl+K still lists every sub-option.
+- Student mains: Today · Learn (Study, Library) · Practice (New
+  session, Mistakes, Bookmarks) · Profile. Bottom bar is the same
+  four tabs.
+- Portal mains: Overview · Classes (Classes, Students) · Teaching
+  (Assignments, Progress, Content) · Manage for orgAdmins
+  (Teachers, Invites, Audit log, Settings). Teachers keep
+  Overview/Classes/Teaching with no Manage tab, as before; the
+  Overview label replaces "Needs attention" in the tab only.
+
+No hrefs changed and no page was moved, so existing flows and
+direct links keep working. Verified: `tsc --noEmit` clean, Vitest
+263/263 across 24 files (+6 nav tests), production build passes.
+NOT exercised: the grouped shell in a live browser (sidebar,
+sub-tab bar and bottom bar on mobile widths).
+
+## AI Tutor front end (student-facing only) (2026-12-08)
+
+Built to TUTOR_REQUIREMENTS.md (user questionnaire): fully
+personalized preparation and assistance, English only, front end
+now with the AI key to come later, super-admin-only exam setup
+(existing grants), context-dependent help (quiz: hints only;
+lecture/notes: full explanations), no teacher view this round.
+
+Built:
+- `src/lib/tutor.ts` — pure guidance logic: ordered "do this
+  next" list from weakest topic (reusing recommendNextTopic),
+  due reviews, unresolved mistakes (reusing computeMistakes),
+  assignments (reusing assignmentStatusForStudent) and an
+  in-progress session; plus the chat context framing. 10 tests.
+- `/app/tutor` — server page loading guidance scoped to the
+  student's live grants, rendering the guidance panel and the
+  chat UI. Tutor main tab added to the student layout
+  (Today, Learn, Practice, Tutor, Profile) with one additive
+  AppShell icon mapping.
+- `TutorChat` client component — message list, input, suggested
+  prompts, quiz/lecture context picker; with no key it shows
+  only the not-configured notice and never fabricates an answer.
+- `POST /api/app/tutor/chat` — thin, Zod-validated, student-only,
+  grant-scoped (a named topic must belong to a granted subject),
+  daily limit mirroring /api/app/ai-hint, calling the existing
+  `requestAiHint` gateway function as-is. The route never loads
+  question data. Returns 503 with configured:false when no key.
+
+Tested: `tsc --noEmit` clean; Vitest 331/331 across 35 files
+(includes 10 new tutor tests); production build passes (exit 0);
+Playwright tutor journey 1/1 passed (seeded Sara login, Tutor tab
+navigation, guidance panel renders, not-configured notice shown,
+chat route returns 503 configured:false — first attempt hit the
+known dev hydration/cold-compile race and was made retry-tolerant).
+
+NOT done / untested: the LLM chat was NOT exercised live — no
+AI_API_KEY exists, so no provider call was made and no reply was
+ever received. Token/latency logging to aiRequests is skipped for
+general chat because that collection requires a linked question;
+the daily-limit count still reads aiRequests. With a key, replies
+follow the existing hint-shaped gateway (short, no final answers);
+a full-explanation LLM mode would need a gateway extension in a
+follow-up. No teacher view was built (out of scope this round).
+No new collection, migration, or env var.
+
+## Sprint 3 — Reliability and measurement (2026-12-08) — DONE except the items logged below
+
+Built (all in the working tree; nothing pushed):
+- Digest catch path: the per-org loop was extracted from the
+  weekly-digest route into `src/lib/digest-run.ts` (`runOrgDigests`,
+  returning `{ orgs, digestsSent, digestsSkippedNoEmail,
+  digestsFailed }`); the route now delegates to it with identical
+  behaviour. `tests/digest-run.test.ts` (4 tests) stages a failing
+  middle org and proves the run continues in order and records the
+  failure, plus no-recipient, all-fail and zero-org cases.
+- Library grant-scope guard: the page-level where-clause was
+  extracted into `src/lib/library.ts` (`buildLibraryWhere`); the
+  library page uses it. `tests/library-guard.test.ts` (6 tests)
+  proves an ungranted `topic` param is ignored while the granted
+  scope clause is kept, and that no grants means no results.
+- Login auto-unlock: `src/lib/login-lock.ts` (`LOGIN_LOCK_DEFAULT_MS`
+  15 minutes; `loginLockMs()` honours a valid `LOGIN_LOCK_MS`
+  override and falls back on invalid values). `Users.lockTime` uses
+  it (production default unchanged). `.env.example` documents
+  `LOGIN_LOCK_MS` as test-only, never for production.
+  `playwright.config.ts` pins `LOGIN_LOCK_MS: '3000'` for e2e.
+  `tests/login-lock.test.ts` (4 tests).
+- Sentry inertness re-verified: `tests/monitoring-inert.test.ts`
+  (4 tests) proves `reportError` returns false with no DSN and
+  never calls fetch, rejects an invalid DSN, and reports via a
+  stub transport only with a valid DSN. No DSN exists and none was
+  asked for or handled.
+
+Tested and how (sandbox, local PostgreSQL 16, fresh
+migrate + seed; the 15-minute production lock value itself was
+NOT waited out — the mechanism was proven with the test-pinned
+3-second window, which is the point of the pin):
+- Vitest: Sprint 3 unit proofs pass (see counts in the Sprint 4
+  section; full suite 321/321 across 34 files at the end of the
+  run, after the Sprint 4 fixes below).
+- Playwright `e2e/sprint3.spec.ts` (3 tests, serial): digest 401
+  without the secret + healthy run with `digestsFailed: 0`;
+  library live probe stages an ungranted subject/topic/question
+  via the superAdmin API and proves, as Sara, that the probe text
+  is absent on the hand-crafted `?topic=` URL and the unfiltered
+  library, the topic dropdown has no ungranted option, and the
+  count still renders; lock journey invites a fresh student,
+  accepts, makes 5 failed logins, proves the correct password
+  still fails while locked, waits, proves it succeeds, then
+  suspends the test student to free a Demo Institute seat.
+  All 3 passed together in the final targeted re-run (2.4m),
+  and in the full-suite run 4 (see the e2e note below).
+- Lighthouse 13.7.0, desktop preset, headless shell, against the
+  PRODUCTION build (`next start`): `/` Performance 91 /
+  Accessibility 100; `/app` (authenticated via cookie) 97 / 100;
+  question screen (`/app/practice/session/<id>`) 95 / 100. No
+  fixes were needed: all scores are 90+. The only `/` opportunity
+  was a 220 ms redirect saving and 30 KiB unused JS (0 ms). A
+  dev-server run scored `/app` Performance 63, driven entirely
+  by dev artifacts (unminified JS 249 KiB, unused JS 368 KiB,
+  770 ms server response); it was re-measured on production
+  rather than "fixed" in code.
+
+NOT done or untested:
+- Real screen-reader pass: cannot be done from the sandbox; needs
+  the user's machine/device. NOT claimed. (A keyboard-only pass
+  was proven in an earlier phase; a screen reader was never
+  available.)
+- Sentry exercised: NOT done — no DSN is configured. Only
+  inertness without a DSN is proven (above). No event was ever
+  sent to Sentry.
+- Lighthouse mobile emulation: NOT run. The mobile preset fails
+  in this sandbox with NO_FCP (page did not paint) under the
+  Chromium headless shell; the desktop preset runs cleanly.
+  Mobile scores are unproven.
+- The 60-student heatmap slowness (12–20 s rows, measured in
+  Sprint 2) is unchanged and deliberately unfixed; it shows up
+  in e2e as a slow/flaky heatmap journey (see below).
+
+## Sprint 4 — Security (2026-12-08) — DONE except item 1 (reverted) and the remainders logged below
+
+Built:
+- Item 2, dead helpers: `canAccessOrgRow` and `canAccessOwnRow`
+  REMOVED from `src/lib/access-rules.ts` (no call sites in
+  `src/`, `scripts/` or `e2e/`; their tests were removed with
+  them). `canStudentReadAssignment` was NOT wired in as-is: it
+  returned true for every orgAdmin/teacher with no org/class
+  check. It was rewritten as `canReadAssignment(actor, assignment,
+  scope)` — org check first, then class scope for teachers
+  (taught classes) and students (member classes) — and wired
+  into the session-build route, which now links a session to an
+  assignment only when the student may read that assignment
+  (previously org-only). The old over-broad test was replaced
+  with scope tests in both access-rules test files.
+- Item 3, parts-rule guard: `publicQuestionView` now strips
+  per-part `correctAnswer`/`workedSolution` itself while keeping
+  part display fields (label/text/marks/hints), so no caller can
+  leak part answers by forgetting to strip them — and
+  `publicSessionQuestion`, which builds on it, keeps working.
+  The `parts` collection field rule and the top-level answer
+  field rules in `Questions.ts`, plus the `document` /
+  `publishedSnapshot` rules in `StudyContent.ts`, were hardened
+  from `role !== 'student'` (true for anonymous readers) to an
+  explicit staff allowlist (superAdmin/orgAdmin/teacher).
+  `tests/parts-guard.test.ts` (4 tests) pins the field rule, the
+  stripping helper, and a source scan requiring every Local API
+  questions read in `src/app`, `src/lib` and `src/components`
+  to pass `overrideAccess`.
+- Item 4, audit actor/IP: new `auditContext(req)` in
+  `src/lib/audit.ts` prefers `req.user`, falls back to
+  `req.context` audit fields, and `auditContextOption(user,
+  headers)` builds the Local API `context` option routes spread
+  into writes. All 13 hook call sites (Organizations, Users,
+  ExamAccess, Classes, Invites, StudyContent) use it. Context is
+  wired from the invites route (create/resend/revoke), the
+  user-status route, the create-organization route (org, grant
+  and first invite), and the study-import route.
+  `tests/audit-context.test.ts` (8 tests) covers precedence,
+  fallbacks, nulls and the option round-trip. Seed/system writes
+  and the invite-accept flow still record NULL actor/IP honestly:
+  the API cannot provide values it does not have (accept runs
+  unauthenticated; the created user id is known only after the
+  writes that the hooks log).
+- Item 5, access-rule re-audit (all 25 collections) and fixes,
+  each with tests:
+  - G1 invites read: new `staffOrgScopedAccess` helper; students
+    get `false` on invites (they must not enumerate pending
+    invites org-wide). Acceptance never reads via REST
+    (hash-compare + overrideAccess), so nothing breaks.
+  - G2 practiceSessions forgery: field-level gates in
+    `Practice.ts` — `score`, `maxScore`, `answers`,
+    `currentIndex`, `timeLimitSeconds`, `masteryBefore`,
+    `masteryAfter`, `completedAt` are superAdmin-only on create
+    and update; `student`, `questionIds`, `status`, `startedAt`
+    are superAdmin-only on update. All session writes go through
+    routes with `overrideAccess` (verified by grep), and read
+    access is unchanged. `tests/practice-session-gates.test.ts`
+    (14 tests).
+  - G3 assignments class scoping: create is now async and checks
+    the class belongs to the org and, for teachers, that they
+    teach it; update for teachers is a Where confined to taught
+    classes (orgAdmins stay org-wide). `tests/assignment-class-scope.test.ts`
+    (5 tests) plus updated pins in the coverage test file.
+  - G4 users: `status` field update is superAdmin/orgAdmin-only
+    (the suspend route uses overrideAccess; a suspended student
+    can no longer PATCH themselves active), and a `beforeChange`
+    hook rejects assigning or removing the `superAdmin` role by
+    any non-superAdmin actor, while system writes with no
+    `req.user` pass through. `tests/user-role-gates.test.ts`
+    (8 tests).
+  - S3: `Organizations` admin-panel rule aligned from
+    `Boolean(req.user)` to superAdmin-only, matching Users.
+  - S9: digest bearer comparison uses timing-safe comparison
+    (`src/lib/secret-compare.ts`, SHA-256 + `timingSafeEqual`;
+    `tests/secret-compare.test.ts`, 3 tests). The digest e2e
+    (401 without secret, 200 with) still passes.
+  - S1 ownership reassignment is partly covered by the G2
+    gates (`student` field on sessions); remaining
+    ownership-field writes were reviewed and left as logged
+    remainders only where no REST write path exists.
+- Item 1, proxy expired-token case: ATTEMPTED AND REVERTED — DO
+  NOT SHIP AS-IS. A hand-rolled HS256 verifier using Web Crypto
+  only (`src/lib/token-verify.ts`, no new dependency) passed 7
+  unit tests (valid, expired, tampered, wrong secret,
+  malformed/wrong-alg, unknown without secret/no-exp). The live
+  probe (`e2e/sprint4-proxy.spec.ts`, real Payload token must
+  pass, tampered token must redirect) FAILED: a real token that
+  Payload itself accepts via `/api/users/me` (200, correct user)
+  was rejected by external verification. Diagnosis (booleans
+  only, the secret value was never read, printed or stored):
+  the token is a well-formed HS256 JWT with a future `exp`;
+  Payload's own `me` accepts it; independent HMAC (node:crypto)
+  and jose verification with the secret as Next's own env loader
+  reads it from `.env` both fail; the cause could not be
+  determined without handling the secret value, which is out of
+  scope. Shipping it would bounce every signed-in user to
+  `/login`, so `src/proxy.ts` was restored to the previous
+  presence-only check (cookie present passes through; layouts
+  remain the enforcement points), and the verifier, its tests
+  and the probe spec were REMOVED, not left as dead code. The
+  revert is documented in a comment in `src/proxy.ts`. Do not
+  re-add verification without a live probe proving a real
+  Payload token passes.
+
+Tested and how:
+- `tsc --noEmit` clean (final run, after all changes including
+  the proxy revert and the phase6 selector fix below).
+- Vitest: 321/321 across 34 files (final full run). New/changed
+  coverage this sprint: digest-run 4, library-guard 6,
+  login-lock 4, monitoring-inert 4, parts-guard 4,
+  practice-session-gates 14, assignment-class-scope 5,
+  user-role-gates 8, audit-context 8, secret-compare 3, plus
+  rewritten canReadAssignment/field-rule pins in the two
+  access-rules files. One pre-existing coverage pin had to be
+  updated deliberately (assignments create/update now enforce
+  the class scope; the old test pinned the org-only behaviour).
+- `npm run build` clean (production build, twice: once before
+  and once after the final Organizations type fix).
+- Playwright e2e: the full suite could NOT be made to pass in
+  one run in this sandbox, and that is reported honestly rather
+  than smoothed over. Four full runs were attempted against a
+  fresh local database (migrate + seed + bootstrap): run 1
+  (Turbopack dev) 6 passed / 5 failed / 18 did not run; run 2
+  (webpack dev) 7 passed / 6 failed / 16 did not run, with the
+  dev server OOM-killed (SIGKILL) mid-run; run 3 (production
+  `next start`) 11 passed / 3 failed / 15 did not run — two of
+  the three were the dev-accept-link tests, which return no link
+  in production by design; run 4 (webpack dev, `--workers=1`)
+  12 passed / 3 failed / 14 did not run. Causes observed:
+  Turbopack dev-server panic (SIGABRT, stale task reference),
+  OOM SIGKILL of the dev server under suite load (6 GB sandbox),
+  dev-server hydration races (clicks landing before hydration,
+  elements detaching), serial-describe aborts after the first
+  failure in a file, and the known slow heatmap. The failures
+  ROTATE between runs (the same test passes in one run and
+  fails in the next), which is the signature of environment
+  instability, not a deterministic regression; the API-level
+  accept-flow probe (invite → accept → ok:true) passes, and no
+  failure message implicates the Sprint 4 access changes. Every
+  spec file passed at least once across the runs. Final
+  targeted re-run on the warm webpack server: 5/5 —
+  phase5-importer, phase6-landing, and all three Sprint 3
+  proofs (digest, library guard, lock). One pre-existing test
+  bug was fixed to get there: `phase6-landing.spec.ts` used
+  `getByText(/Welcome back, Sara/)`, which also matches Next's
+  `__next-route-announcer__` and fails strict mode; it now
+  asserts the heading role (same assertion, announcer-proof).
+- External services actually exercised: local PostgreSQL 16
+  only (migrate, seed, dev/prod servers, e2e, Lighthouse).
+  Neon, Cloudinary, Brevo, Sentry and the AI provider were NOT
+  exercised: no credentials exist in this environment, Brevo
+  stayed unconfigured (digest emails were console-logged /
+  skipped), and no event was sent to Sentry. All of those have
+  code waiting for credentials only.
+
+NOT done, untested, or logged remainders:
+- Proxy JWT verification (item 1): reverted, see above. Layouts
+  remain the enforcement points; expired tokens are handled by
+  Payload's own validation on the next layout check.
+- G5 structural remainder: questions staff read is unscoped
+  (all rows incl. inactive/ungranted subjects) because
+  questions carry no org/class field — collection scoping is
+  impossible as modelled; needs a product decision + schema
+  change. The questions API route still returns `hints`
+  verbatim to students; no client callers were found outside
+  the route itself.
+- G6 structural remainder: media read is any signed-in user and
+  orgAdmin media writes are a bare role check; media has no
+  `organization` field, so scoping needs a schema change.
+- S5: scope-resolution caps (1000 users / 100 classes / 100
+  grants / 500 topics) are availability notes only; untested
+  beyond the caps.
+- S6 curriculum readable by all signed-in users, S7 the
+  `/app/practice/[id]` grant check being weaker than the marking
+  route (mitigated by the `/app` layout grant block), S8 the
+  legacy practice route ignoring multi-part questions, and S10
+  lectures having no publication gate: reviewed, by design or
+  out of scope, unchanged.
+- `canSeeStudent` and `canAccessAuditLog` remain defined in
+  `src/lib/access-rules.ts` with no production call sites; they
+  mirror enforced collection rules and were left as tested
+  specifications rather than removed (out of this sprint's
+  item-2 list).
+- Screen-reader pass, Sentry exercised, and Lighthouse mobile:
+  not done, see the Sprint 3 section.
+- E2E: no single all-green full-suite run exists from this
+  session (see the run history above). The suite is green
+  file-by-file across runs; a clean full run needs a machine
+  with more memory than this sandbox or a production-mode run
+  with dev-mode test adjustments (the dev accept link).
+- SPRINT_PLAN.md was not updated by this coordinator run;
+  Sprint 1 items 4–5 (Cloudinary/Brevo credentials, demo
+  passwords) remain open for the user and out of scope.

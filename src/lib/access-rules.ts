@@ -95,17 +95,6 @@ export function canStudentReadContent(
 export const isSuperAdmin = (actor: Actor | null | undefined): boolean =>
   actor?.role === 'superAdmin'
 
-/** Rows that carry an `organization` relationship. */
-export function canAccessOrgRow(
-  actor: Actor | null | undefined,
-  rowOrganizationId: string | null | undefined,
-): boolean {
-  if (!actor) return false
-  if (isSuperAdmin(actor)) return true
-  if (!actor.organizationId || !rowOrganizationId) return false
-  return actor.organizationId === rowOrganizationId
-}
-
 /**
  * Student content rule: a student reads only *active* questions whose
  * subject is covered by a live grant of their own organization. A
@@ -271,16 +260,6 @@ export function canSeeStudent(
   return actor.id === student.id
 }
 
-/** A user may read/write only their own bookmarks and attempts (students). */
-export function canAccessOwnRow(
-  actor: Actor | null | undefined,
-  rowUserId: string | null | undefined,
-): boolean {
-  if (!actor) return false
-  if (isSuperAdmin(actor)) return true
-  return !!rowUserId && actor.id === rowUserId
-}
-
 /**
  * Own-data collections (practice sessions, review items, AI
  * requests): a student sees only their own rows; staff see rows
@@ -309,30 +288,57 @@ export function canAccessAuditLog(actor: Actor, rowOrganizationId: string | null
   return false
 }
 
-/** Assignments: students see only assignments for their classes. */
-export function canStudentReadAssignment(
-  actor: Actor,
-  assignmentClassId: string,
-  studentClassIds: string[],
+/**
+ * Assignment row rule, with the scope checks the old
+ * `canStudentReadAssignment` lacked (Sprint 4): the assignment must
+ * belong to the actor's organization, and staff/students are
+ * further confined to classes they teach / belong to. Callers
+ * resolve the class lists from classes/organization; this helper
+ * never trusts a caller-supplied list from another org (the org
+ * check runs first). Used by the session-build route when linking
+ * a new session to an assignment; the assignments collection read
+ * rule enforces the same scoping via Where clauses.
+ */
+export function canReadAssignment(
+  actor: Actor | null | undefined,
+  assignment: { organizationId: string | null | undefined; classId: string },
+  scope: { studentClassIds?: string[]; teacherClassIds?: string[] } = {},
 ): boolean {
+  if (!actor) return false
   if (isSuperAdmin(actor)) return true
-  if (actor.role === 'orgAdmin' || actor.role === 'teacher') return true
-  if (actor.role !== 'student') return false
-  return studentClassIds.includes(assignmentClassId)
+  if (!actor.organizationId || actor.organizationId !== assignment.organizationId) return false
+  if (actor.role === 'orgAdmin') return true
+  if (actor.role === 'teacher') return (scope.teacherClassIds ?? []).includes(assignment.classId)
+  if (actor.role === 'student') return (scope.studentClassIds ?? []).includes(assignment.classId)
+  return false
 }
 
 /**
  * Strip fields a student must never receive before submission.
  * `revealed` is true only for the single question just submitted, in the
  * marking response — the server, never the browser, decides that.
+ * Per-part answer keys live inside `parts`, so each part is stripped
+ * of its own keys here too (Sprint 4 parts-rule guard): no caller may
+ * rely on remembering to strip part keys itself. Part display
+ * fields (label/text/marks/hints) are kept, because session
+ * projections build on this helper.
  */
 export function publicQuestionView<T extends Record<string, unknown>>(
   question: T,
   opts: { role: Role; revealed?: boolean },
 ): T {
   if (opts.role !== 'student' || opts.revealed) return question
-  const copy = { ...question }
+  const copy: Record<string, unknown> = { ...question }
   delete copy.correctAnswer
   delete copy.workedSolution
-  return copy
+  if (Array.isArray(copy['parts'])) {
+    copy['parts'] = (copy['parts'] as unknown[]).map((part: unknown) => {
+      if (!part || typeof part !== 'object') return part
+      const strippedPart = { ...(part as Record<string, unknown>) }
+      delete strippedPart.correctAnswer
+      delete strippedPart.workedSolution
+      return strippedPart
+    })
+  }
+  return copy as T
 }

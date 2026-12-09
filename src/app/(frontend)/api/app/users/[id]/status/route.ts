@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { enforceSeatLimit, idOf } from '@/lib/access-rules'
+import { auditContextOption } from '@/lib/audit'
 import { getSessionUser } from '@/lib/auth'
 import { countSeatsUsed, getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
@@ -34,6 +35,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (!check.allowed) return NextResponse.json({ error: check.reason }, { status: 409 })
     }
   }
-  await payload.update({ collection: 'users', id, data: { status: parsed.data.status }, overrideAccess: true })
+  await payload.update({ collection: 'users', id, data: { status: parsed.data.status }, overrideAccess: true, ...auditContextOption(user, request.headers) })
   return NextResponse.json({ ok: true })
 }

@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { normalizeSlug } from '../lib/import-mapper'
-import { auditIp, writeAuditLog } from '../lib/audit'
+import { auditContext, writeAuditLog } from '../lib/audit'
 import { actorFromReq, isSuperAdminReq, superAdminOnly } from './helpers'
 
 export const Organizations: CollectionConfig = {
@@ -81,15 +81,13 @@ export const Organizations: CollectionConfig = {
         }
         if (action) {
           await writeAuditLog(req.payload, {
-            actorId: req.user?.id ? String(req.user.id) : null,
-            actorRole: req.user?.role ?? null,
+            ...auditContext(req),
             organizationId: String(doc.id),
             action,
             targetType: 'organizations',
             targetId: String(doc.id),
             before: previousDoc ? { name: previousDoc.name, status: previousDoc.status } : null,
             after: { name: doc.name, status: doc.status },
-            ip: auditIp(req),
           })
         }
         return doc
@@ -109,15 +107,13 @@ export const Organizations: CollectionConfig = {
         // (still existing) organization, so nothing they should see
         // is lost.
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: null,
           action: 'organization.deleted',
           targetType: 'organizations',
           targetId: String(doc.id),
           before: { name: doc.name, status: doc.status },
           after: null,
-          ip: auditIp(req),
         })
         return doc
       },
@@ -144,6 +140,10 @@ export const Organizations: CollectionConfig = {
       return false
     },
     delete: superAdminOnly,
-    admin: ({ req }) => Boolean(req.user),
+    // Sprint 4 (S3): aligned with Users — only superAdmins may
+    // load this collection in the admin panel. (The panel itself
+    // is superAdmin-only; this keeps the collection rule honest
+    // instead of admitting any signed-in user.)
+    admin: ({ req }) => isSuperAdminReq(req),
   },
 }

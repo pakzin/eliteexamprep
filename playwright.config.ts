@@ -26,6 +26,8 @@ export default defineConfig({
     // Test-only secret so the weekly-digest journey can exercise the
     // CRON_SECRET check locally. Never a real secret; the dev server
     // here has no Brevo credentials, so no email is ever sent.
-    env: { CRON_SECRET: 'e2e-test-cron-secret' },
+    // LOGIN_LOCK_MS shortens the 15-minute login lock to 3 seconds so
+    // the lock-release journey can wait it out (see src/lib/login-lock.ts).
+    env: { CRON_SECRET: 'e2e-test-cron-secret', LOGIN_LOCK_MS: '3000' },
   },
 })

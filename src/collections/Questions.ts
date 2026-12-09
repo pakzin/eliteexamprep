@@ -65,7 +65,7 @@ export const Questions: CollectionConfig = {
       type: 'text',
       required: true,
       admin: { description: 'Numeric value, MCQ option id, or algebraic expression. Never shown to students before submission.' },
-      access: { read: ({ req }) => req.user?.role !== 'student' },
+      access: { read: ({ req }) => req.user?.role === 'superAdmin' || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher' },
     },
     {
       name: 'tolerance',
@@ -92,7 +92,7 @@ export const Questions: CollectionConfig = {
       name: 'workedSolution',
       type: 'textarea',
       admin: { description: 'Shown only after a submission. May contain LaTeX.' },
-      access: { read: ({ req }) => req.user?.role !== 'student' },
+      access: { read: ({ req }) => req.user?.role === 'superAdmin' || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher' },
     },
     { name: 'marks', type: 'number', required: true, defaultValue: 1, min: 1 },
     {
@@ -143,7 +143,7 @@ export const Questions: CollectionConfig = {
       // REST received part answers (Phase 5, live-proven). Server
       // code reads with overrideAccess and strips part keys itself
       // in publicSessionQuestion, so sessions are unaffected.
-      access: { read: ({ req }) => req.user?.role !== 'student' },
+      access: { read: ({ req }) => req.user?.role === 'superAdmin' || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher' },
       admin: {
         description:
           'Multi-part questions: a JSON array of parts (a), (b), (c), each with its own answerType, correctAnswer, marks, hints and workedSolution, under the shared stem above. Leave empty for a single-part question. Example: [{"label":"a","text":"Find x.","answerType":"numeric","correctAnswer":"3","marks":2}]. Parts are validated on save.',

@@ -4,6 +4,7 @@ import { BookmarkButton } from '@/components/BookmarkButton'
 import { MathText } from '@/components/MathText'
 import { getSessionUser } from '@/lib/auth'
 import { getAccessibleTopicIds, getLiveGrants } from '@/lib/grants'
+import { buildLibraryWhere } from '@/lib/library'
 import { getPayloadClient } from '@/lib/payload'
 import { idOf } from '@/lib/access-rules'
 import { PageHeader } from '@/components/app/PageHeader'
@@ -51,8 +52,13 @@ export default async function LibraryPage({
   const completedIds = new Set(attempts.map((a) => idOf(a.question)))
 
   const page = Math.max(1, Number(params.page ?? 1) || 1)
-  const where: Record<string, unknown> = { isActive: { equals: true } }
-  if (topicIds.length === 0) {
+  const query = (params.q ?? '').trim()
+  // Grant-scope guard (src/lib/library.ts, unit-tested): a topic
+  // filter outside the grant scope must not replace the
+  // grant-scoped clause. The topic dropdown only offers granted
+  // topics, so this only bites hand-crafted URLs.
+  const where = buildLibraryWhere(topicIds, params)
+  if (!where) {
     return (
       <div>
         <PageHeader title="Resource library" description="Your organization has no active exam access right now. Ask your teacher or institute manager." />
@@ -60,17 +66,6 @@ export default async function LibraryPage({
       </div>
     )
   }
-  where.topic = { in: topicIds }
-  // Same guard as the questions API route: a topic filter outside
-  // the grant scope must not replace the grant-scoped clause
-  // (Phase 5). The topic dropdown only offers granted topics, so
-  // this only bites hand-crafted URLs.
-  if (params.topic && topicIds.includes(params.topic)) where.topic = { equals: params.topic }
-  if (params.difficulty) where.difficulty = { equals: params.difficulty }
-  if (params.year) where.year = { equals: Number(params.year) }
-  if (params.board) where.board = { equals: params.board }
-  const query = (params.q ?? '').trim()
-  if (query) where.text = { contains: query }
 
   const res: any = await payload.find({
     collection: 'questions',

@@ -201,6 +201,17 @@ export default function OverviewView() {
         Organizations, students, seats and expiring grants across the platform. All figures are live counts.
       </p>
 
+      <div style={{ ...card, marginTop: 16 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Content tools</div>
+        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
+          <a href="/admin/ocr">Extract questions from a past paper (OCR)</a>
+          <a href="/admin/import">Import questions (CSV / JSON)</a>
+          <a href="/admin/import-learning-content">Import learning content (JSON)</a>
+          <a href="/admin/content-preview">Preview as student</a>
+          <a href="/admin/create-organization">Create organization</a>
+        </div>
+      </div>
+
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '16px 0' }}>
         {[
           { label: 'Organizations', value: String(data.orgs.length), description: `${institutes} institutes · ${independents} independent teachers` },

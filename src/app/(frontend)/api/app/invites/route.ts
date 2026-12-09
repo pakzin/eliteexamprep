@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { canInviteStudent, canInviteTeacher, enforceSeatLimit, idOf } from '@/lib/access-rules'
+import { auditContextOption } from '@/lib/audit'
 import { getSessionUser } from '@/lib/auth'
 import { emailConfigured, inviteEmail, sendEmail } from '@/lib/email'
 import { countSeatsUsed, getLiveGrants } from '@/lib/grants'
@@ -23,6 +24,7 @@ const devAcceptUrl = (acceptUrl: string): { acceptUrl?: string } =>
 async function createOneInvite(
   payload: Awaited<ReturnType<typeof getPayloadClient>>,
   opts: { organizationId: string; email: string; role: 'teacher' | 'student'; classId?: string; orgName: string },
+  audit?: { context: Record<string, unknown> },
 ) {
   const token = crypto.randomBytes(32).toString('hex')
   const expiresAt = new Date(Date.now() + SEVEN_DAYS_MS).toISOString()
@@ -37,6 +39,7 @@ async function createOneInvite(
       expiresAt,
     },
     overrideAccess: true,
+    ...(audit ?? {}),
   })
   const acceptUrl = `${process.env.APP_URL ?? ''}/accept-invite?token=${token}&email=${encodeURIComponent(opts.email.toLowerCase())}`
   const emailed = await sendEmail({
@@ -103,6 +106,7 @@ export async function POST(request: NextRequest) {
       id: existing.id,
       data: { token: hashToken(token), expiresAt: new Date(Date.now() + SEVEN_DAYS_MS).toISOString() },
       overrideAccess: true,
+      ...auditContextOption(user, request.headers),
     })
     const acceptUrl = `${process.env.APP_URL ?? ''}/accept-invite?token=${token}&email=${encodeURIComponent(existing.email)}`
     const emailed = await sendEmail({ to: existing.email, ...inviteEmail({ orgName: org.name, acceptUrl, role: existing.role }) })
@@ -124,7 +128,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invite not found.' }, { status: 404 })
     }
     if (existing.acceptedAt) return NextResponse.json({ error: 'Invite already accepted.' }, { status: 400 })
-    await payload.delete({ collection: 'invites', id: existing.id, overrideAccess: true })
+    await payload.delete({ collection: 'invites', id: existing.id, overrideAccess: true, ...auditContextOption(user, request.headers) })
     return NextResponse.json({ ok: true })
   }
 
@@ -159,7 +163,7 @@ export async function POST(request: NextRequest) {
         continue
       }
       try {
-        const created = await createOneInvite(payload, { organizationId: user.organizationId, email: row.email, role: 'student', classId: String(klass.id), orgName: org.name })
+        const created = await createOneInvite(payload, { organizationId: user.organizationId, email: row.email, role: 'student', classId: String(klass.id), orgName: org.name }, auditContextOption(user, request.headers))
         results.push({ email: row.email, ok: true, ...devAcceptUrl(created.acceptUrl) })
       } catch (e) {
         results.push({ email: row.email, ok: false, error: e instanceof Error ? e.message : 'Failed to create invite.' })
@@ -201,7 +205,7 @@ export async function POST(request: NextRequest) {
     role,
     classId,
     orgName: org.name,
-  })
+  }, auditContextOption(user, request.headers))
   return NextResponse.json({ ok: true, inviteId: String(invite.id), emailSent: emailed, ...devAcceptUrl(acceptUrl) }, { status: 201 })
 }
 

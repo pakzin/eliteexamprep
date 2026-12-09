@@ -1,5 +1,5 @@
 import type { CollectionConfig, Where } from 'payload'
-import { auditIp, writeAuditLog } from '../lib/audit'
+import { auditContext, writeAuditLog } from '../lib/audit'
 import { idOf } from '../lib/access-rules'
 import { actorFromReq, isSuperAdminReq } from './helpers'
 
@@ -46,15 +46,13 @@ export const Classes: CollectionConfig = {
     afterChange: [
       async ({ doc, previousDoc, operation, req }: any) => {
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: idOf(doc?.organization),
           action: operation === 'create' ? 'class.created' : 'class.updated',
           targetType: 'classes',
           targetId: String(doc.id),
           before: previousDoc ? { name: previousDoc.name } : null,
           after: { name: doc.name },
-          ip: auditIp(req),
         })
         return doc
       },
@@ -62,15 +60,13 @@ export const Classes: CollectionConfig = {
     afterDelete: [
       async ({ doc, req }: any) => {
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: idOf(doc?.organization),
           action: 'class.deleted',
           targetType: 'classes',
           targetId: String(doc.id),
           before: { name: doc.name },
           after: null,
-          ip: auditIp(req),
         })
         return doc
       },

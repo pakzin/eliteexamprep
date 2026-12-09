@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
+import { auditContextOption } from '@/lib/audit'
 import { getSessionUser } from '@/lib/auth'
 import { emailConfigured, inviteEmail, sendEmail } from '@/lib/email'
 import { normalizeSlug } from '@/lib/import-mapper'
@@ -128,6 +129,7 @@ export async function POST(request: NextRequest) {
       notes: notes ?? null,
     },
     overrideAccess: true,
+    ...auditContextOption(user, request.headers),
   })
 
   let createdGrant: any = null
@@ -146,6 +148,7 @@ export async function POST(request: NextRequest) {
         isActive: true,
       },
       overrideAccess: true,
+      ...auditContextOption(user, request.headers),
     })
   }
 
@@ -163,6 +166,7 @@ export async function POST(request: NextRequest) {
       expiresAt: new Date(Date.now() + SEVEN_DAYS_MS).toISOString(),
     },
     overrideAccess: true,
+    ...auditContextOption(user, request.headers),
   })
   const acceptUrl = `${process.env.APP_URL ?? ''}/accept-invite?token=${token}&email=${encodeURIComponent(orgAdminEmail.toLowerCase())}`
   const emailed = await sendEmail({

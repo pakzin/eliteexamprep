@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { auditIp, writeAuditLog } from '../lib/audit'
+import { auditContext, writeAuditLog } from '../lib/audit'
 import { idOf } from '../lib/access-rules'
 import { orgScopedAccess, superAdminOnly } from './helpers'
 
@@ -41,15 +41,13 @@ export const ExamAccess: CollectionConfig = {
     afterChange: [
       async ({ doc, previousDoc, operation, req }: any) => {
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: idOf(doc?.organization),
           action: operation === 'create' ? 'grant.created' : 'grant.updated',
           targetType: 'examAccess',
           targetId: String(doc.id),
           before: previousDoc ?? null,
           after: doc,
-          ip: auditIp(req),
         })
         return doc
       },
@@ -57,15 +55,13 @@ export const ExamAccess: CollectionConfig = {
     afterDelete: [
       async ({ doc, req }: any) => {
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: idOf(doc?.organization),
           action: 'grant.deleted',
           targetType: 'examAccess',
           targetId: String(doc.id),
           before: doc,
           after: null,
-          ip: auditIp(req),
         })
         return doc
       },

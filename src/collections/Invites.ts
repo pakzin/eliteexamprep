@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
-import { auditIp, writeAuditLog } from '../lib/audit'
+import { auditContext, writeAuditLog } from '../lib/audit'
 import { idOf } from '../lib/access-rules'
-import { orgScopedAccess, superAdminOnly } from './helpers'
+import { staffOrgScopedAccess, superAdminOnly } from './helpers'
 
 /**
  * Invites are created by the server route (src/app/(frontend)/api/app/invites) which
@@ -43,15 +43,13 @@ export const Invites: CollectionConfig = {
       async ({ doc, previousDoc, operation, req }: any) => {
         if (operation === 'create') {
           await writeAuditLog(req.payload, {
-            actorId: req.user?.id ? String(req.user.id) : null,
-            actorRole: req.user?.role ?? null,
+            ...auditContext(req),
             organizationId: idOf(doc?.organization),
             action: 'invite.sent',
             targetType: 'invites',
             targetId: String(doc.id),
             before: null,
             after: { email: doc.email, role: doc.role },
-            ip: auditIp(req),
           })
         } else if (operation === 'update' && previousDoc) {
           // Token rotation = resend; acceptedAt set = acceptance.
@@ -63,15 +61,13 @@ export const Invites: CollectionConfig = {
                 : null
           if (action) {
             await writeAuditLog(req.payload, {
-              actorId: req.user?.id ? String(req.user.id) : null,
-              actorRole: req.user?.role ?? null,
+              ...auditContext(req),
               organizationId: idOf(doc?.organization),
               action,
               targetType: 'invites',
               targetId: String(doc.id),
               before: { email: doc.email, role: doc.role },
               after: { email: doc.email, role: doc.role, acceptedAt: doc.acceptedAt ?? null },
-              ip: auditIp(req),
             })
           }
         }
@@ -81,22 +77,25 @@ export const Invites: CollectionConfig = {
     afterDelete: [
       async ({ doc, req }: any) => {
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: idOf(doc?.organization),
           action: 'invite.revoked',
           targetType: 'invites',
           targetId: String(doc.id),
           before: { email: doc.email, role: doc.role },
           after: null,
-          ip: auditIp(req),
         })
         return doc
       },
     ],
   },
   access: {
-    read: orgScopedAccess,
+    // Staff-only org scope (Sprint 4, G1): students must not
+    // enumerate pending invites org-wide. Invite acceptance never
+    // reads via REST — the accept route hash-compares the token
+    // with overrideAccess — so denying students here breaks
+    // nothing.
+    read: staffOrgScopedAccess,
     // Invites are created/resent only through the server route, which
     // enforces seat limits and the independent-teacher rule and uses
     // overrideAccess; direct REST creation is superAdmin-only.

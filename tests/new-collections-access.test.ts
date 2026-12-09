@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canAccessAuditLog,
   canAccessOwnPracticeRow,
-  canStudentReadAssignment,
+  canReadAssignment,
   type Actor,
 } from '../src/lib/access-rules'
 
@@ -38,10 +38,15 @@ describe('new collection access rules', () => {
     expect(canAccessAuditLog(student, 'org-1')).toBe(false)
   })
 
-  it('students read assignments only for their classes', () => {
-    expect(canStudentReadAssignment(student, 'c1', ['c1', 'c2'])).toBe(true)
-    expect(canStudentReadAssignment(student, 'c9', ['c1', 'c2'])).toBe(false)
-    expect(canStudentReadAssignment(superAdmin, 'c9', [])).toBe(true)
+  it('assignment rows are org-scoped, then class-scoped', () => {
+    const row = { organizationId: 'org-1', classId: 'c1' }
+    expect(canReadAssignment(student, row, { studentClassIds: ['c1', 'c2'] })).toBe(true)
+    expect(canReadAssignment(student, { organizationId: 'org-1', classId: 'c9' }, { studentClassIds: ['c1', 'c2'] })).toBe(false)
+    expect(canReadAssignment(superAdmin, { organizationId: 'org-9', classId: 'c9' })).toBe(true)
+    expect(canReadAssignment(teacher, row, { teacherClassIds: ['c1'] })).toBe(true)
+    expect(canReadAssignment(teacher, row, { teacherClassIds: ['c2'] })).toBe(false)
+    expect(canReadAssignment(orgAdmin, row)).toBe(true)
+    expect(canReadAssignment({ ...orgAdmin, organizationId: 'org-2' }, row)).toBe(false)
   })
 
   it('seat enforcement helpers still hold', async () => {

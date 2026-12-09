@@ -84,3 +84,61 @@ export function auditIp(req: { headers?: { get?: (name: string) => string | null
   }
   return null
 }
+
+/**
+ * Who performed the write, for audit rows (Sprint 4).
+ *
+ * REST/admin writes arrive with `req.user` and headers. Local API
+ * writes from app routes have neither: the route passes its session
+ * user through the `context` option (see `auditContextOption`), which
+ * Payload merges into `req.context` for the hooks. `req.user` wins
+ * when present; context is only a fallback, so a forged context
+ * value can never override a real session. Seed and system writes
+ * pass neither, and honestly stay NULL — the API cannot provide
+ * values it does not have.
+ */
+export type AuditContextValue = {
+  actorId: string | null
+  actorRole: string | null
+  ip: string | null
+}
+
+export function auditContext(req: {
+  user?: { id?: string | number; role?: string | null } | null
+  headers?: { get?: (name: string) => string | null }
+  context?: Record<string, unknown> | null
+}): AuditContextValue {
+  const context = req.context ?? {}
+  const contextActorId = context['auditActorId']
+  const contextActorRole = context['auditActorRole']
+  const contextIp = context['auditIp']
+  return {
+    actorId: req.user?.id
+      ? String(req.user.id)
+      : typeof contextActorId === 'string' && contextActorId
+        ? contextActorId
+        : null,
+    actorRole:
+      req.user?.role ?? (typeof contextActorRole === 'string' ? contextActorRole : null),
+    ip: auditIp(req) ?? (typeof contextIp === 'string' ? contextIp : null),
+  }
+}
+
+/**
+ * Build the Local API `context` option for a write route, from the
+ * route's already-authenticated session user and request headers.
+ * Returns `{ context: {...} }` to spread into the payload call.
+ */
+export function auditContextOption(
+  user: { id?: string | number; role?: string | null } | null | undefined,
+  headers: { get?: (name: string) => string | null } | undefined,
+): { context: Record<string, unknown> } {
+  const forwarded = headers?.get?.('x-forwarded-for')
+  return {
+    context: {
+      auditActorId: user?.id ? String(user.id) : null,
+      auditActorRole: user?.role ?? null,
+      auditIp: forwarded ? forwarded.split(',')[0].trim() : null,
+    },
+  }
+}

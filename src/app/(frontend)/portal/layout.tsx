@@ -4,6 +4,7 @@ import { WelcomeTourGate } from '@/components/account-welcome-tour'
 import { getSessionUser, logoUrl } from '@/lib/auth'
 import { formatDate } from '@/lib/format-date'
 import { getPayloadClient } from '@/lib/payload'
+import { flattenNavItems } from '@/lib/nav'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,21 +16,51 @@ export default async function PortalLayout({ children }: { children: React.React
   const logo = logoUrl(user.organization)
   const isInstitute = user.organization?.type === 'institute'
 
-  const nav: ShellNavItem[] = [
-    { href: '/portal', label: 'Needs attention', icon: 'attention' },
-    { href: '/portal/classes', label: 'Classes', icon: 'classes' },
-    { href: '/portal/students', label: 'Students', icon: 'students' },
-    { href: '/portal/assignments', label: 'Assignments', icon: 'assignments' },
-    ...(isInstitute && user.role === 'orgAdmin' ? [{ href: '/portal/teachers', label: 'Teachers', icon: 'teachers' as const }] : []),
-    { href: '/portal/progress', label: 'Progress', icon: 'progress' },
-    { href: '/portal/content', label: 'Content', icon: 'content' },
+  const manageChildren: ShellNavItem[] = [
+    ...(isInstitute && user.role === 'orgAdmin'
+      ? [{ href: '/portal/teachers', label: 'Teachers', icon: 'teachers' as const }]
+      : []),
+    ...(user.role === 'orgAdmin' ? [{ href: '/portal/invites', label: 'Invites', icon: 'invites' as const }] : []),
     ...(user.role === 'orgAdmin' ? [{ href: '/portal/audit', label: 'Audit log', icon: 'audit' as const }] : []),
     ...(user.role === 'orgAdmin' ? [{ href: '/portal/settings', label: 'Settings', icon: 'settings' as const }] : []),
   ]
 
+  const nav: ShellNavItem[] = [
+    { href: '/portal', label: 'Overview', icon: 'attention' },
+    {
+      href: '/portal/classes',
+      label: 'Classes',
+      icon: 'classes',
+      children: [
+        { href: '/portal/classes', label: 'Classes', icon: 'classes' },
+        { href: '/portal/students', label: 'Students', icon: 'students' },
+      ],
+    },
+    {
+      href: '/portal/assignments',
+      label: 'Teaching',
+      icon: 'assignments',
+      children: [
+        { href: '/portal/assignments', label: 'Assignments', icon: 'assignments' },
+        { href: '/portal/progress', label: 'Progress', icon: 'progress' },
+        { href: '/portal/content', label: 'Content', icon: 'content' },
+      ],
+    },
+    ...(manageChildren.length > 0
+      ? [
+          {
+            href: manageChildren[0].href,
+            label: 'Manage',
+            icon: 'settings' as const,
+            children: manageChildren,
+          },
+        ]
+      : []),
+  ]
+
   const notifications: ShellNotification[] = []
-  const palette: PaletteItem[] = nav.map((n) => ({
-    id: `nav-${n.href}`,
+  const palette: PaletteItem[] = flattenNavItems(nav).map((n) => ({
+    id: `nav-${n.label}-${n.href}`,
     label: n.label,
     href: n.href,
     group: 'Navigation',

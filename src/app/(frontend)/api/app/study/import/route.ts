@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { idOf } from '@/lib/access-rules'
+import { auditContextOption } from '@/lib/audit'
 import { getSessionUser } from '@/lib/auth'
 import { resolvePlacement, slugifyLearningContent, validateLearningContent } from '@/lib/learning-content'
 import { getPayloadClient } from '@/lib/payload'
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
       document: content,
     } as never,
     overrideAccess: true,
+    ...auditContextOption(user, request.headers),
   })
   return NextResponse.json({
     id: String(created.id),

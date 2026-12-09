@@ -15,33 +15,54 @@ for that push. No stack changes, no rewrites, one new migration per
 schema change via `npm run migrate:create`, never edit an existing
 migration.
 
-## Sprint 1 — Go live (features working on the real site)
+## Sprint 1 — Go live (features working on the real site) — PARTLY DONE 2026-12-08
 
-Mostly the user's own-machine steps; Muse verifies. Nothing here needs
-new code.
+Go-live was completed in the cloud, with no local-PC migrate/seed step:
+Vercel runs `npm run migrate` at build time (`vercel.json` build command
+`npm run migrate && npm run build`), and the one-time seed ran in the
+first successful build, then was removed from the build command.
 
-1. **Upload the 6 images to GitHub** (user). Drag the `public` folder
-   from `elite-exam-prep-images.zip` into the repo upload page,
-   commit to `main`. Vercel redeploys on its own.
-2. **Migrate + seed against Neon** (user, own machine, project folder):
-   `npm run migrate`, then `npm run seed`. The Neon database was
-   verified empty on 2026-12-08 (project `my-first-project`, branch
-   `production`, database `neondb`, zero tables in the public schema).
-3. **Live verification** (Muse). `/api/health` returns ok; Sara,
-   teacher, and manager demo logins work; the 5-minute click-through
-   (Today → session → summary → mistakes → heatmap → assign →
-   student sees it → CSV invite → admin overview) passes on
-   https://elite-exam-rm2q.vercel.app/.
+1. **Upload the 6 images to GitHub** (user). DONE 2026-12-08 — commits
+   `97e5fdd1` (favicon + `og.png`) and `1ed0082c` (4 landing
+   screenshots), verified on `main`.
+2. **Migrate + seed against Neon.** DONE 2026-12-08, via Vercel builds,
+   not a local PC. The Neon database (project `my-first-project`,
+   branch `production`, database `neondb`) was verified empty (zero
+   tables) before go-live. The first build (deployment
+   `dpl_6e9AGG5gW7qD5GizzRUy6Dv6Fg1P`) ran all 7 migrations, then the
+   seed failed because `SUPERADMIN_PASSWORD` in Vercel was shorter
+   than 8 characters. After the user replaced that value in Vercel,
+   deployment `dpl_E4netdb7w4wZdn8eUSDq7KBuTf9n` (commit `1ed0082c`)
+   reached READY with migrate + seed complete: 2 organizations,
+   8 users, 2 classes, 6 exam-access grants, 85 questions, 2
+   assignments. Push 2 (commit `3a563fc8`, migrate-only build) then
+   deployed as `dpl_5gSxAQ9wiZAHp7WWv4qu3NKbDwAF` (READY). Two
+   non-fatal audit-log insert warnings during the seed remain
+   uninvestigated.
+3. **Live verification** (Muse). PARTLY DONE 2026-12-08 — `/api/health`
+   HTTP 200 (rechecked 2026-12-08 21:02 UTC, database responding in
+   7ms), homepage HTTP 200, all landing/OG images HTTP 200, and Sara's
+   demo login HTTP 200 with the student role. Teacher and manager
+   accounts were created by the seed (8 users) but their live logins
+   were not individually rechecked in that run. The full 5-minute
+   click-through (Today → session → summary → mistakes → heatmap →
+   assign → student sees it → CSV invite → admin overview) has not
+   been run end to end on the live site. The OCR page (`/admin/ocr`,
+   deployed with commit `89552b29`) was opened live under a super
+   admin session on 2026-12-08 and renders; running a real paper
+   through OCR and saving a reviewed question live is still unproven.
 4. **Cloudinary + Brevo credentials in Vercel** (user supplies via
    proper secure flows; Muse verifies via `/api/app/dev-status`).
-   Without them, uploads do not persist on Vercel and invite/reset
-   emails do not send — both are pilot features, not polish.
+   NOT DONE — without them, uploads do not persist on Vercel and
+   invite/reset emails do not send. Both are pilot features, not
+   polish.
 5. **Change demo passwords** (`Demo1234!`) before any real student
-   accounts exist.
+   accounts exist. NOT DONE.
 
-Exit criteria: health ok, all three demo roles sign in live, images
-render on the landing page, one invite email path proven (Brevo) or
-honestly logged as unproven.
+Exit criteria: health ok (done), all three demo roles sign in live
+(Sara done; teacher/manager not individually rechecked), images render
+on the landing page (done), one invite email path proven (Brevo) or
+honestly logged as unproven (not done — Brevo not configured).
 
 ## Sprint 2 — Pilot feature gaps (code, sandbox first) — DONE 2026-12-08
 
@@ -93,7 +114,19 @@ approval for that specific push (not done by the coordinator).
 Exit criteria: same gates as above, plus a 60-student measurement
 recorded (number, not a claim), and a fresh zip + push.
 
-## Sprint 3 — Reliability and measurement
+## Sprint 3 — Reliability and measurement — DONE WITH HONEST LIMITS 2026-12-08
+
+Verified independently by Muse on the final tree: typecheck clean,
+331/331 Vitest across 35 files (includes tutor tests), production
+build clean. Digest catch path, library grant-scope guard and login
+auto-unlock mechanism proven (15-minute window itself not waited
+out; test-pinned). Lighthouse actually run on the production build:
+`/` 91, `/app` 97, question screen 95 (Performance/Accessibility);
+mobile preset unproven. Screen-reader pass NOT done (needs the
+user's machine). Sentry NOT exercised (no DSN). No single all-green
+full e2e run in the sandbox (environment instability across runs;
+every spec passed at least once; targeted Sprint 3 proofs 5/5).
+Full honest report in `ITERATION_LOG.md`.
 
 Proving things that are currently code-reviewed or unmeasured. Still
 features-working, not security.
@@ -113,7 +146,17 @@ features-working, not security.
 6. **Sentry exercised.** Only when the user supplies a DSN; inertness
    without one is already proven.
 
-## Sprint 4 — Security (later, as directed)
+## Sprint 4 — Security (later, as directed) — DONE WITH REVERT AND REMAINDERS 2026-12-08
+
+Dead helpers removed/rewritten scope-checked, parts-rule guard,
+audit actor/IP (with NULL limits), and access-rule re-audit with
+fixes G1–G4, S3, S9 done; structural remainders G5/G6 logged as
+needing schema/product decisions. Proxy expired-token JWT
+verification was ATTEMPTED AND REVERTED: the verifier passed unit
+tests but could not verify a real Payload-accepted token externally,
+and shipping it would have bounced every signed-in user to login;
+`src/proxy.ts` keeps the presence-only check. Full honest report in
+`ITERATION_LOG.md`.
 
 Parked until Sprints 1–3 are done. Do not pull these forward without
 the user asking.

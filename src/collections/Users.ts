@@ -1,6 +1,7 @@
 import type { CollectionConfig, Where } from 'payload'
-import { auditIp, writeAuditLog } from '../lib/audit'
+import { auditContext, writeAuditLog } from '../lib/audit'
 import { idOf } from '../lib/access-rules'
+import { loginLockMs } from '../lib/login-lock'
 import { actorFromReq, isSuperAdminReq } from './helpers'
 
 export const Users: CollectionConfig = {
@@ -24,10 +25,13 @@ export const Users: CollectionConfig = {
         `<p>Reset your password:</p><p><a href="${process.env.APP_URL ?? ''}/reset-password?token=${token}">Reset password</a></p>`,
     },
     maxLoginAttempts: 5,
-    // 15 minutes, matching the documented "login 5/15 min" preset
-    // (RATE_LIMITS.login) — Phase 5 aligned the lock to the docs;
-    // it was 10 minutes before, contradicting README + preset.
-    lockTime: 15 * 60 * 1000,
+    // 15 minutes by default, matching the documented "login 5/15 min"
+    // preset (RATE_LIMITS.login) — Phase 5 aligned the lock to the
+    // docs; it was 10 minutes before, contradicting README + preset.
+    // loginLockMs() honours LOGIN_LOCK_MS only so e2e can prove the
+    // lock releases without waiting 15 real minutes; unset in
+    // production (see src/lib/login-lock.ts).
+    lockTime: loginLockMs(),
   },
   fields: [
     { name: 'name', type: 'text', required: true },
@@ -67,6 +71,15 @@ export const Users: CollectionConfig = {
         { label: 'Active', value: 'active' },
         { label: 'Suspended', value: 'suspended' },
       ],
+      access: {
+        // Sprint 4 (G4): only superAdmins and orgAdmins may change
+        // status through REST. The suspend/reactivate route uses
+        // overrideAccess, and the collection update rule already
+        // confines orgAdmins to their own org — without this gate a
+        // suspended student could PATCH their own row back to
+        // active, since self-updates are allowed for profiles.
+        update: ({ req }) => isSuperAdminReq(req) || req.user?.role === 'orgAdmin',
+      },
     },
     { name: 'examDate', type: 'date', admin: { description: 'Student exam date, shown as a countdown on the dashboard.' } },
     {
@@ -101,6 +114,30 @@ export const Users: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeChange: [
+      async ({ data, operation, originalDoc, req }: any) => {
+        // Sprint 4 (G4): role escalation guard. The `role` field
+        // rule lets orgAdmins set roles, and has no create gate, so
+        // without this hook an orgAdmin could create or promote a
+        // user to superAdmin through REST. Only a superAdmin actor
+        // may assign the superAdmin role or remove it from an
+        // existing superAdmin. System writes (seed, bootstrap,
+        // invite acceptance) have no req.user and are unaffected.
+        if (req.user && !isSuperAdminReq(req) && data?.role !== undefined) {
+          if (operation === 'create' && data.role === 'superAdmin') {
+            throw new Error('Only a super admin may assign the superAdmin role.')
+          }
+          if (
+            operation === 'update' &&
+            data.role !== originalDoc?.role &&
+            (data.role === 'superAdmin' || originalDoc?.role === 'superAdmin')
+          ) {
+            throw new Error('Only a super admin may assign or remove the superAdmin role.')
+          }
+        }
+        return data
+      },
+    ],
     afterChange: [
       async ({ doc, previousDoc, operation, req }: any) => {
         if (operation !== 'update' || !previousDoc) return doc
@@ -110,15 +147,13 @@ export const Users: CollectionConfig = {
         if (previousDoc.status === 'suspended' && doc.status !== 'suspended') actions.push('user.reactivated')
         for (const action of actions) {
           await writeAuditLog(req.payload, {
-            actorId: req.user?.id ? String(req.user.id) : null,
-            actorRole: req.user?.role ?? null,
+            ...auditContext(req),
             organizationId: idOf(doc?.organization),
             action,
             targetType: 'users',
             targetId: String(doc.id),
             before: { role: previousDoc.role, status: previousDoc.status },
             after: { role: doc.role, status: doc.status },
-            ip: auditIp(req),
           })
         }
         return doc
@@ -127,15 +162,13 @@ export const Users: CollectionConfig = {
     afterDelete: [
       async ({ doc, req }: any) => {
         await writeAuditLog(req.payload, {
-          actorId: req.user?.id ? String(req.user.id) : null,
-          actorRole: req.user?.role ?? null,
+          ...auditContext(req),
           organizationId: idOf(doc?.organization),
           action: 'user.deleted',
           targetType: 'users',
           targetId: String(doc.id),
           before: { email: doc.email, role: doc.role, status: doc.status },
           after: null,
-          ip: auditIp(req),
         })
         return doc
       },

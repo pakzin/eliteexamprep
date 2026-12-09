@@ -4,6 +4,7 @@ import React from 'react'
 import {
   applyMarkSchemeAnswers,
   extractMarkSchemeAnswers,
+  ocrRowsToPaperDocument,
   questionDraftToJson,
   SAMPLE_PAPER_TEXT,
   splitOcrIntoQuestions,
@@ -118,6 +119,13 @@ export default function OcrImport() {
   const [rows, setRows] = React.useState<EditableRow[] | null>(null)
   const [extracting, setExtracting] = React.useState(false)
   const [progress, setProgress] = React.useState('')
+  const [progressPct, setProgressPct] = React.useState(0)
+  const [fileName, setFileName] = React.useState<string | null>(null)
+  const [dragOver, setDragOver] = React.useState(false)
+  const [paperTitle, setPaperTitle] = React.useState('')
+  const [paperExam, setPaperExam] = React.useState('')
+  const [paperSubject, setPaperSubject] = React.useState('')
+  const [paperYear, setPaperYear] = React.useState(new Date().getFullYear())
   const [error, setError] = React.useState<string | null>(null)
   const [markSchemeText, setMarkSchemeText] = React.useState('')
   const [saveResult, setSaveResult] = React.useState<{ created: number; updated: number; skipped: number } | null>(null)
@@ -184,17 +192,25 @@ export default function OcrImport() {
     setError(null)
     setSaveResult(null)
     setMethodNote(null)
+    setFileName(file.name)
     const prefix = normalizeSlug(file.name.replace(/\.[^.]+$/, ''))
-    if (prefix) setSlugPrefix(prefix)
+    if (prefix) {
+      setSlugPrefix(prefix)
+      if (!paperTitle) setPaperTitle(prefix)
+    }
     if (/\.txt$/i.test(file.name)) {
       setSourceText(await file.text())
       return
     }
     setExtracting(true)
     setProgress('Starting…')
+    setProgressPct(0)
     try {
       const { extractTextFromFile } = await import('@/lib/ocr-engine')
-      const result = await extractTextFromFile(file, (p) => setProgress(p.message))
+      const result = await extractTextFromFile(file, (p) => {
+        setProgress(p.message)
+        setProgressPct(p.pages > 0 ? Math.round((p.page / p.pages) * 100) : 0)
+      })
       setSourceText(result.text)
       const counts = new Map<string, number>()
       for (const page of result.pages) counts.set(page.method, (counts.get(page.method) ?? 0) + 1)
@@ -216,6 +232,7 @@ export default function OcrImport() {
     } finally {
       setExtracting(false)
       setProgress('')
+      setProgressPct(0)
     }
   }
 
@@ -223,6 +240,8 @@ export default function OcrImport() {
     setError(null)
     setSaveResult(null)
     setSlugPrefix('sample-paper')
+    setPaperTitle('Sample Paper 1')
+    setFileName(null)
     setSourceText(SAMPLE_PAPER_TEXT)
     setMethodNote('Sample paper text (demo input — not saved anywhere).')
     setRows(buildRows(SAMPLE_PAPER_TEXT))
@@ -343,6 +362,25 @@ export default function OcrImport() {
     URL.revokeObjectURL(url)
   }
 
+  /** Download the reviewed paper as a study-paper JSON document for /admin/import-learning-content. */
+  function downloadPaperJson() {
+    if (!rows) return
+    const payloadRows = rows.filter((r) => r.included).map(toPayloadRow) as unknown as OcrQuestionJson[]
+    const doc = ocrRowsToPaperDocument(payloadRows, {
+      title: paperTitle || slugPrefix || 'paper',
+      exam: paperExam,
+      subject: paperSubject,
+      year: paperYear,
+    })
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${slugPrefix || 'paper'}-study-paper.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   async function copyJson() {
     if (!rows) return
     const payloadRows = rows.filter((r) => r.included).map(toPayloadRow)
@@ -385,6 +423,15 @@ export default function OcrImport() {
   }
 
   const includedCount = rows?.filter((r) => r.included).length ?? 0
+  const step = saveResult ? 3 : rows ? 2 : 1
+  const stepStyle = (n: number): React.CSSProperties => ({
+    padding: '6px 12px',
+    borderRadius: 999,
+    fontSize: 13,
+    fontWeight: step === n ? 700 : 400,
+    background: step === n ? 'var(--theme-elevation-300)' : 'var(--theme-elevation-100)',
+    border: '1px solid var(--theme-border-color)',
+  })
 
   return (
     <div style={{ padding: 24, maxWidth: 980 }}>
@@ -397,10 +444,13 @@ export default function OcrImport() {
         without a topic or a correct answer cannot be saved.
       </p>
 
-      <p style={{ fontSize: 13 }}>
-        <span style={{ fontWeight: 600 }}>1 Source</span> → <span style={{ fontWeight: 600 }}>2 Review</span> →{' '}
-        <span style={{ fontWeight: 600 }}>3 Save to schema / JSON</span>
-      </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '16px 0' }} aria-label="Progress">
+        <span style={stepStyle(1)}>1 · Source</span>
+        <span aria-hidden="true">→</span>
+        <span style={stepStyle(2)}>2 · Review</span>
+        <span aria-hidden="true">→</span>
+        <span style={stepStyle(3)}>3 · Save to schema / JSON</span>
+      </div>
 
       <div style={cardStyle}>
         <h2 style={{ marginTop: 0, fontSize: 16 }}>Paper details</h2>
@@ -440,25 +490,74 @@ export default function OcrImport() {
           </label>
         </div>
 
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16, alignItems: 'center' }}>
-          <label style={{ fontSize: 13 }}>
-            Paper file (PDF or image){' '}
-            <input
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
-              onChange={(e) => onFile(e.target.files?.[0])}
-              disabled={extracting}
-              style={fieldStyle}
-            />
-          </label>
-          <button type="button" onClick={useSample} disabled={extracting}>
+        <div
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragOver(false)
+            void onFile(e.dataTransfer.files?.[0])
+          }}
+          style={{
+            marginTop: 16,
+            padding: 20,
+            borderRadius: 10,
+            border: `2px dashed ${dragOver ? 'var(--theme-text, #4f46e5)' : 'var(--theme-border-color)'}`,
+            background: dragOver ? 'var(--theme-elevation-100)' : 'transparent',
+            textAlign: 'center',
+          }}
+        >
+          <p style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 600 }}>
+            Drop a past-paper PDF or photo here, or choose a file
+          </p>
+          <p style={{ margin: '0 0 12px', fontSize: 13, opacity: 0.75 }}>
+            PDF, PNG, JPG or WebP. Digital PDFs read instantly from their text layer; scanned pages use OCR.
+          </p>
+          <input
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
+            onChange={(e) => onFile(e.target.files?.[0])}
+            disabled={extracting}
+            style={fieldStyle}
+            aria-label="Paper file (PDF or image)"
+          />
+          <button type="button" onClick={useSample} disabled={extracting} style={{ marginLeft: 12 }}>
             Try a sample paper
           </button>
+          {fileName && (
+            <p style={{ margin: '12px 0 0', fontSize: 13 }}>
+              File: <strong>{fileName}</strong>{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setFileName(null)
+                  setSourceText('')
+                  setRows(null)
+                }}
+              >
+                Clear
+              </button>
+            </p>
+          )}
         </div>
         {extracting && (
-          <p role="status" style={{ marginTop: 12 }}>
-            {progress || 'Working…'} OCR can take a minute on a scanned page — leave this tab open.
-          </p>
+          <>
+            <p role="status" style={{ marginTop: 12 }}>
+              {progress || 'Working…'} OCR can take a minute on a scanned page — leave this tab open.
+            </p>
+            <div
+              role="progressbar"
+              aria-valuenow={progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              style={{ height: 10, borderRadius: 5, background: 'var(--theme-elevation-300)', overflow: 'hidden', marginTop: 8 }}
+            >
+              <div style={{ height: '100%', width: `${progressPct}%`, background: '#4f46e5', transition: 'width 0.3s' }} />
+            </div>
+          </>
         )}
         {methodNote && (
           <p style={{ fontSize: 13, opacity: 0.75, marginTop: 12 }}>{methodNote}</p>
@@ -522,9 +621,27 @@ export default function OcrImport() {
             against the raw text shown under each question.
           </p>
 
+          <div style={{ ...cardStyle, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <strong style={{ fontSize: 14 }}>
+              {includedCount} of {rows.length} selected
+            </strong>
+            <button type="button" onClick={saveToSchema} disabled={busy || includedCount === 0}>
+              {busy ? 'Saving…' : `Save ${includedCount} question(s) to the schema`}
+            </button>
+            <button type="button" onClick={downloadJson} disabled={includedCount === 0}>
+              Download JSON
+            </button>
+            <button type="button" onClick={copyJson} disabled={includedCount === 0}>
+              {copied ? 'Copied!' : 'Copy JSON'}
+            </button>
+          </div>
+
           {rows.map((row) => {
             const conf = confidenceLabel(row.confidence)
             const errors = rowErrors[row.key] ?? []
+            const liveWarnings = row.included
+              ? validateOcrJsonRow(toPayloadRow(row) as unknown as OcrQuestionJson)
+              : []
             return (
               <div key={row.key} style={{ ...cardStyle, opacity: row.included ? 1 : 0.6 }}>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -542,6 +659,11 @@ export default function OcrImport() {
                 </div>
                 {row.confidenceReasons.length > 0 && (
                   <p style={{ fontSize: 12, opacity: 0.75, margin: '8px 0 0' }}>{row.confidenceReasons.join(' ')}</p>
+                )}
+                {liveWarnings.length > 0 && (
+                  <p style={{ fontSize: 13, color: 'var(--theme-warning-500, #b45309)', margin: '8px 0 0' }}>
+                    Still needed: {liveWarnings.join(' ')}
+                  </p>
                 )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
@@ -718,6 +840,42 @@ export default function OcrImport() {
               Saving upserts by slug, like <a href="/admin/import">/admin/import</a>: existing questions are
               updated, new ones created. The JSON uses the same shape as the seed files.
             </span>
+          </div>
+
+          <div style={cardStyle}>
+            <h3 style={{ marginTop: 0, fontSize: 15 }}>Also export as a study paper</h3>
+            <p style={{ fontSize: 13, opacity: 0.75 }}>
+              The same reviewed questions, as a <code>paper</code>-kind learning-content JSON document. Import
+              it at <a href="/admin/import-learning-content">/admin/import-learning-content</a> and it renders
+              as an interactive past paper in <code>/app/study</code>, placed under its subject by matching
+              the exam and subject names to the curriculum. Paper documents carry no answer keys — marking
+              lives in the questions saved above.
+            </p>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
+              <label style={{ fontSize: 13 }}>
+                Paper title{' '}
+                <input value={paperTitle} onChange={(e) => setPaperTitle(e.target.value)} placeholder={slugPrefix || 'paper'} style={fieldStyle} />
+              </label>
+              <label style={{ fontSize: 13 }}>
+                Exam label{' '}
+                <input value={paperExam} onChange={(e) => setPaperExam(e.target.value)} placeholder="e.g. A-Level" style={fieldStyle} />
+              </label>
+              <label style={{ fontSize: 13 }}>
+                Subject name{' '}
+                <input value={paperSubject} onChange={(e) => setPaperSubject(e.target.value)} placeholder="e.g. Mathematics" style={fieldStyle} />
+              </label>
+              <label style={{ fontSize: 13 }}>
+                Year{' '}
+                <input type="number" value={paperYear} onChange={(e) => setPaperYear(Number(e.target.value) || new Date().getFullYear())} style={{ ...fieldStyle, width: 88 }} />
+              </label>
+              <button
+                type="button"
+                onClick={downloadPaperJson}
+                disabled={includedCount === 0 || !paperExam.trim() || !paperSubject.trim() || !(paperTitle || slugPrefix)}
+              >
+                Download study-paper JSON
+              </button>
+            </div>
           </div>
           {saveResult && (
             <p role="status" style={{ color: 'var(--theme-success-500, #15803d)', marginTop: 12 }}>
