@@ -2657,3 +2657,129 @@ NOT done, untested, or logged remainders:
 - SPRINT_PLAN.md was not updated by this coordinator run;
   Sprint 1 items 4–5 (Cloudinary/Brevo credentials, demo
   passwords) remain open for the user and out of scope.
+
+## Push 2026-12-09 — Sprints 3+4, AI Tutor, OCR polish, grouped navigation, docs
+
+- Pushed 2026-12-09 (user-approved) as snapshot commit
+  601bb2491329e195345057a2485de0235806bcf6 on pakzin/eliteexamprep
+  main: 323 UTF-8 files. Excluded as before: 6 binary images
+  (their GitHub copies remain) and deleted src/components/SignOutButton.tsx
+  (its GitHub copy remains). Remote head matched the prior sync record
+  (89552b29) before pushing; remote vercel.json blob SHA matched local.
+- Vercel deployment dpl_bf63Yr3QYfcTkSAdrR9PUH4y9hqM from that commit
+  reached READY. Live checks: /api/health 200, homepage 200,
+  /admin/ocr 200, /app/tutor 307 (unauthenticated redirect, expected).
+  Live tutor chat still unproven (no AI key). This log entry itself is
+  local-only until the next push.
+
+## UI redesign — neutral classic palette, subject cards, helpful Today (2026-12-09)
+
+Brief: classic black/white neutral colors with disciplined accents;
+subject cards in Learn instead of the Subject dropdown; a more
+helpful, card-based Today page; playful but calm tone. No schema
+change, no migration, no new collection/env var, no change to OCR,
+tutor chat, auth or access rules. Accent discipline per the
+refinement: green/red/amber only where their meaning is required,
+indigo only for focus rings, the active nav state and one primary
+action; buttons/links/active tabs neutral black/white. Small
+self-contained local SVG illustrations only (no external images,
+no new dependencies).
+
+### What was built
+
+- **Neutral palette** (`src/app/globals.css`, the single token
+  source): achromatic oklch tokens in both `:root` and `.dark` —
+  dark page `#0A0A0A`-equivalent, neutral gray surfaces/borders,
+  near-white text, mid-gray secondary text, no blue tint. Primary
+  buttons/links are neutral black/white; `--brand`/`--ring` carry
+  the existing indigo for focus rings and one primary action. The
+  dark UI the user uses is kept, neutralized; no toggle added, no
+  light-theme flip. Hard-coded slate/indigo spots in student and
+  portal surfaces were converted to tokens (`study/[id]`,
+  profile, portal content filter, indigo links in library /
+  practice / session summary). Landing marketing pages were left
+  alone (brand surface, out of scope). Semantic colors untouched
+  where meaning requires them (mastery badges, Completed, Due
+  soon, heatmap bands).
+- **Subject cards** (`/app/study`): the Subject dropdown is gone.
+  One card per granted subject — name, exam label
+  (qualification · board, from `loadStudyResources`, which now
+  returns subject qualification/board names; no schema change),
+  counts by kind, progress bar and "X of Y done" / "Not started
+  yet", plus a small deterministic SVG motif. Clicking a card
+  opens that subject's items with an "All subjects" back link;
+  the Type filter is now small chips in the per-subject view.
+  Copy tightened to one intro line. Grouping/progress logic is
+  pure in `src/lib/subject-cards.ts`. The proposed Exam → Subject
+  → Chapter → Lesson hierarchy was NOT built (not approved).
+- **Today rebuild** (`/app`): hero with greeting, one honest hero
+  line from real counts and a single indigo primary action
+  (first guidance item); "Up next" reuses `buildTutorGuidance`
+  (resume → overdue → reviews → weakest topic → mistakes →
+  upcoming); stat cards for reviews due / overdue assignments /
+  day streak (streak from real activity only, as before);
+  "Assigned to you" with per-assignment status and an amber
+  "Due soon" flag; "How you're doing" mastery-by-subject cards
+  with average, progress bar, weakest topic and a practise link;
+  recent sessions capped at 3. Two real bugs found and fixed
+  while rebuilding: subject names rendered as "Subject" (topic
+  rows only carry a subject id at depth 1 — subjects are now
+  fetched for names), and subject labels could be faked Secure
+  by totals across topics (label now needs one topic with 3+
+  attempts). New grouping/counting logic is pure in
+  `src/lib/today-summary.ts`. No numbers are invented anywhere;
+  empty states are honest and friendly.
+- **Illustrations** (`src/components/SpotArt.tsx`): Today hero
+  art, per-subject motifs (4, deterministic by subject id), and
+  an empty-state book spot — inline SVG, neutral + one indigo
+  shape, aria-hidden. `EmptyState` gained an optional `art` prop.
+- **Docs**: README design-token paragraph and student-app
+  description updated to the neutral palette, subject cards and
+  rebuilt Today. `.ui-redesign/` added to `.gitignore`.
+
+### What was tested and how (all actually run)
+
+- `npm run typecheck` (`tsc --noEmit`): clean.
+- `npm test` (Vitest): **349/349 across 37 files**, including 2
+  new test files — `tests/subject-cards.test.ts` (grouping,
+  counts, progress, motif, exam labels) and
+  `tests/today-summary.test.ts` (mastery aggregation, label gate,
+  due-date split, due-soon, hero line).
+- `npm run build` (production): clean.
+- Playwright smoke (`e2e/ui-redesign.spec.ts`, 3/3 pass) against
+  a fresh local PostgreSQL 16 (migrations + seed run locally;
+  the project `.env` Neon URI was never used), dev server on
+  http://localhost:3000, as seeded Sara: Today renders hero,
+  Up next, stats and mastery cards (desktop); Study library
+  shows subject cards, per-subject view with kind chips, and the
+  Quizzes chip filters to the seeded quiz (desktop); 390px
+  viewports render with no horizontal overflow. A temporary
+  dark-mode spec (deleted after the run) verified the `.dark`
+  background is achromatic near-black. Screenshots in
+  `.ui-redesign/`: today-desktop.png, today-mobile.png,
+  study-desktop.png, study-mobile.png, plus today-dark.png and
+  study-dark.png. All six were visually inspected: neutral
+  surfaces, white primary buttons in dark mode, indigo only on
+  the hero CTA and illustration accents, amber/green only where
+  meaningful.
+- Verification environment notes: local Postgres was started
+  as the `postgres` user (root cannot run it) on a /tmp socket;
+  the dev server ran with local-only env overrides from
+  /tmp/eep-local.env and the project `.env` file was not
+  modified. Dev server and Postgres were stopped afterwards.
+
+### NOT done or untested
+
+- The full existing Playwright suite was NOT re-run (only the
+  new `ui-redesign` spec); no regressions were observed in
+  typecheck/tests/build, but other journeys were not re-proven
+  in this run.
+- Live-site appearance was NOT checked (no push, no Vercel
+  changes, per the brief); the redesign is local-only until
+  pushed and deployed.
+- No screen-reader pass, no Lighthouse run in this round.
+- Portal/admin surfaces were re-tokened but not click-tested
+  beyond the build; their layouts are unchanged.
+- The stale "Subject" fallback and label-gate fixes above were
+  covered by the new unit tests and the re-run smoke spec, not
+  by a separate regression test file.

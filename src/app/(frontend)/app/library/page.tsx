@@ -197,7 +197,7 @@ export default async function LibraryPage({
                     {topicId && (
                       <Link
                         href={`/app/practice/new?topics=${encodeURIComponent(topicId)}`}
-                        className="mt-2 inline-block text-sm text-indigo-600 underline dark:text-indigo-400"
+                        className="mt-2 inline-block text-sm font-medium underline underline-offset-2"
                       >
                         Practise this topic
                       </Link>

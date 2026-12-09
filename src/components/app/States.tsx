@@ -7,13 +7,16 @@ import { cn } from '@/lib/utils'
 
 export function EmptyState({
   icon: Icon,
+  art,
   title,
   description,
   actionLabel,
   actionHref,
   onAction,
 }: {
-  icon: LucideIcon
+  icon?: LucideIcon
+  /** Decorative spot illustration, rendered instead of the icon circle. */
+  art?: ReactNode
   title: string
   description: string
   actionLabel?: string
@@ -22,9 +25,13 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-12 text-center">
-      <div className="bg-muted flex size-12 items-center justify-center rounded-full">
-        <Icon className="text-muted-foreground size-6" aria-hidden="true" />
-      </div>
+      {art ? (
+        <div className="text-muted-foreground [&_svg]:h-20 [&_svg]:w-auto">{art}</div>
+      ) : Icon ? (
+        <div className="bg-muted flex size-12 items-center justify-center rounded-full">
+          <Icon className="text-muted-foreground size-6" aria-hidden="true" />
+        </div>
+      ) : null}
       <h2 className="mt-4 text-base font-semibold">{title}</h2>
       <p className="text-muted-foreground mt-1 max-w-sm text-sm">{description}</p>
       {actionLabel &&

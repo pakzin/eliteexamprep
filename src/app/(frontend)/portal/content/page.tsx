@@ -56,7 +56,7 @@ export default async function PortalContentPage({
             ))}
           </select>
         </label>
-        <button type="submit" className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white">Filter</button>
+        <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90">Filter</button>
         <Link href="/portal/content" className="rounded-md border bg-card px-3 py-1.5 text-sm">Clear</Link>
       </form>
 

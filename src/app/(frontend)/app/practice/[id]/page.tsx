@@ -28,7 +28,7 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     return (
       <div>
         <PageHeader title="Not available" description="Your organization does not have access to this question." />
-        <Link href="/app/library" className="text-sm text-indigo-600 underline">
+        <Link href="/app/library" className="text-sm font-medium underline underline-offset-2">
           Back to the library
         </Link>
       </div>

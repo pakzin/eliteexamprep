@@ -38,7 +38,7 @@ export async function loadStudyResources(
   payload: Payload,
   user: SessionUser,
   filters: { id?: string; kind?: string; subject?: string; limit?: number } = {},
-): Promise<{ resources: StudyResourceView[]; subjects: { id: string; name: string }[]; lectures: { id: string; title: string; subjectId: string; sequence: number }[] }> {
+): Promise<{ resources: StudyResourceView[]; subjects: { id: string; name: string; qualificationName: string | null; boardName: string | null }[]; lectures: { id: string; title: string; subjectId: string; sequence: number }[] }> {
   if (!user.organizationId) return { resources: [], subjects: [], lectures: [] }
   const grants = await getLiveGrants(payload, user.organizationId)
   const subjectIds = [...new Set(grants.map((g) => g.subjectId).filter(Boolean))]
@@ -87,7 +87,7 @@ export async function loadStudyResources(
   })
 
   const subjectDocs: any[] = (
-    await payload.find({ collection: 'subjects', where: { id: { in: subjectIds } }, limit: 100, depth: 0, overrideAccess: true })
+    await payload.find({ collection: 'subjects', where: { id: { in: subjectIds } }, limit: 100, depth: 1, overrideAccess: true })
   ).docs
   const lectureDocs: any[] = (
     await payload.find({
@@ -102,7 +102,12 @@ export async function loadStudyResources(
 
   return {
     resources,
-    subjects: subjectDocs.map((s) => ({ id: String(s.id), name: s.name })),
+    subjects: subjectDocs.map((s) => ({
+      id: String(s.id),
+      name: s.name,
+      qualificationName: typeof s.qualification === 'object' ? (s.qualification?.name ?? null) : null,
+      boardName: typeof s.board === 'object' ? (s.board?.name ?? null) : null,
+    })),
     lectures: lectureDocs.map((l) => ({
       id: String(l.id),
       title: l.title,

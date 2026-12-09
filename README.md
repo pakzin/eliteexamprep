@@ -55,12 +55,16 @@ Super admin (us)
   OrgAdmins manage invites at `/portal/invites` (pending/accepted/expired,
   resend, revoke) and see organization settings, the onboarding checklist and
   the seats panel at `/portal/settings`.
-- **Student app — `/app`**: accept an invite (set a password) → dashboard
-  (exam countdown, recent attempts, topic mastery, study progress), resource library (filters
-  in the URL, paginated, bookmarks), practice (KaTeX question, hints one at a
-  time, server-side marking, worked solution after submission), **study library**
-  (`/app/study`: lectures, notes, quizzes and past papers; lectures/notes can
-  be marked complete; quizzes are graded on the server with explanations after
+- **Student app — `/app`**: accept an invite (set a password) → Today
+  dashboard (up-next list from the student's own data, reviews-due /
+  overdue-assignment / streak stats, mastery by subject, recent
+  sessions), resource library (filters in the URL, paginated,
+  bookmarks), practice (KaTeX question, hints one at a time,
+  server-side marking, worked solution after submission), **study
+  library** (`/app/study`: one card per granted subject with counts
+  and progress, then that subject's items with type chips; lectures,
+  notes, quizzes and past papers; lectures/notes can be marked
+  complete; quizzes are graded on the server with explanations after
   submission), bookmarks and a profile page (name, exam date).
 
 ## Landing page
@@ -259,12 +263,18 @@ cannot run, the paste-text path still works in full.
   and CSV export). Forms use react-hook-form with `zodResolver`, reusing the
   schemas in `src/lib/validation.ts`. Toasts come from sonner (`<Toaster />`
   in the frontend layout).
-- **Tokens** (`src/app/globals.css`): indigo 600 primary, slate neutrals,
-  emerald/amber/rose for success/warning/danger, 8px control radius, 12px
-  card radius, Inter via `next/font`, type sizes 12/14/16/20/24/32 only,
+- **Tokens** (`src/app/globals.css`): classic neutrals only — true
+  black/white/gray (achromatic oklch, no blue tint); primary buttons
+  and links are neutral black/white, and the single indigo accent
+  (`--brand`/`--ring`) is reserved for focus rings, the active nav
+  state and one primary action. Green/red/amber are semantic only
+  (success / error / warning). 8px control radius, 12px card radius,
+  Inter via `next/font`, type sizes 12/14/16/20/24/32 only,
   tabular numerals (`.tnum`) for scores, timers and tables. Dark mode uses
   the same tokens (`.dark` class) with a toggle in the user menu that
-  respects the system preference.
+  respects the system preference. Small inline-SVG spot illustrations
+  (`src/components/SpotArt.tsx`, no external images) decorate the
+  Today hero, empty states and subject cards.
 - **App shell** (`src/components/app/AppShell.tsx`, shared by `/app` and
   `/portal`): collapsible icon sidebar, sticky top bar with Cmd+K search
   (topics, students, classes, pages), a notifications bell and a user menu

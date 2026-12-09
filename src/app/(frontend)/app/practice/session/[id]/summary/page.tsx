@@ -209,10 +209,10 @@ export default async function SessionSummaryPage({ params }: { params: Promise<{
                     <MathText text={q.text} />
                     <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                       <Badge variant="destructive">Needs review</Badge>
-                      <Link href={`/app/mistakes#${String(q.id)}`} className="text-indigo-600 underline dark:text-indigo-400">
+                      <Link href={`/app/mistakes#${String(q.id)}`} className="font-medium underline underline-offset-2">
                         See the worked solution in your mistake log
                       </Link>
-                      <Link href={`/app/practice/${String(q.id)}`} className="text-indigo-600 underline dark:text-indigo-400">
+                      <Link href={`/app/practice/${String(q.id)}`} className="font-medium underline underline-offset-2">
                         Try it again
                       </Link>
                     </p>
