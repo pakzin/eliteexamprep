@@ -7,10 +7,10 @@ import {
   ocrRowsToPaperDocument,
   questionDraftToJson,
   SAMPLE_PAPER_TEXT,
-  splitOcrIntoQuestions,
   validateOcrJsonRow,
   type OcrQuestionJson,
 } from '@/lib/ocr-parser'
+import { extractCandidatesFromText } from '@/lib/past-paper-extraction'
 import { normalizeSlug } from '@/lib/import-mapper'
 
 /**
@@ -121,6 +121,8 @@ export default function OcrImport() {
   const [progress, setProgress] = React.useState('')
   const [progressPct, setProgressPct] = React.useState(0)
   const [fileName, setFileName] = React.useState<string | null>(null)
+  /** pastPapers row id when opened via /admin/ocr?pastPaper=<id>; saved questions link to it. */
+  const [sourcePastPaperId, setSourcePastPaperId] = React.useState<string | null>(null)
   const [dragOver, setDragOver] = React.useState(false)
   const [paperTitle, setPaperTitle] = React.useState('')
   const [paperExam, setPaperExam] = React.useState('')
@@ -153,11 +155,54 @@ export default function OcrImport() {
       .catch(() => undefined)
   }, [])
 
-  function buildRows(text: string): EditableRow[] {
-    const drafts = splitOcrIntoQuestions(text)
+  React.useEffect(() => {
+    // OCR bridge (minimal): /admin/ocr?pastPaper=<id> prefills the
+    // review screen with that past paper's extracted text, so a
+    // super admin extracts questions without re-OCRing a PDF.
+    // The text comes through the Payload REST API, whose
+    // field-level access returns extractedText to superAdmins
+    // only; anyone else gets no text and this silently does
+    // nothing beyond the error note.
+    const id = new URLSearchParams(window.location.search).get('pastPaper')
+    if (!id) return
+    fetch(`/api/pastPapers/${encodeURIComponent(id)}?depth=0`, { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (doc: { title?: string; filename?: string; year?: number; extractedText?: string; slug?: string } | null) => {
+          if (!doc || typeof doc.extractedText !== 'string' || !doc.extractedText.trim()) {
+            setError('Could not load that past paper’s extracted text. Check the link, or paste the paper text below.')
+            return
+          }
+          const prefix = normalizeSlug((doc.filename ?? '').replace(/\.[^.]+$/, '')) || doc.slug || 'paper'
+          setSourcePastPaperId(id)
+          setSlugPrefix(prefix)
+          if (doc.title) setPaperTitle(doc.title)
+          if (doc.filename) setFileName(doc.filename)
+          if (typeof doc.year === 'number') setPaperYear(doc.year)
+          setSourceText(doc.extractedText)
+          setMethodNote(
+            `Loaded extracted text from past paper “${doc.title ?? doc.filename ?? id}” — no re-OCR needed.`,
+          )
+          setRows(buildRows(doc.extractedText, { slugPrefix: prefix }))
+        },
+      )
+      .catch(() => undefined)
+    // buildRows reads form state; the bridge supplies its own
+    // prefix and runs once on mount by design.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function buildRows(text: string, overrides?: { slugPrefix?: string }): EditableRow[] {
+    // Real extracted text carries page furniture ((cid:) artefacts,
+    // barcodes, dotted answer space, cover instructions) that the
+    // plain parser would fold into question 1. The body extractor
+    // strips only that furniture and then runs the unchanged
+    // parser; pasted / OCR text without a question-1 line is
+    // returned whole, so the sample and paste paths are unchanged.
+    const { drafts } = extractCandidatesFromText(text)
     return drafts.map((draft) => {
       const json = questionDraftToJson(draft, {
-        slugPrefix: slugPrefix || 'paper',
+        slugPrefix: overrides?.slugPrefix ?? slugPrefix ?? 'paper',
         topicSlug: defaultTopic,
         paperSlug: paperSlug || undefined,
       })
@@ -331,7 +376,17 @@ export default function OcrImport() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ format: 'json', data: JSON.stringify(payloadRows), confirm: true }),
+        // Batch provenance: every saved question links to the
+        // source past paper this review was opened from. Rows
+        // still need a topic + correct answer (checked above) and
+        // nothing is published by saving — questions reach
+        // students only through exam-access grants, as usual.
+        body: JSON.stringify({
+          format: 'json',
+          data: JSON.stringify(payloadRows),
+          confirm: true,
+          ...(sourcePastPaperId ? { pastPaperId: sourcePastPaperId } : {}),
+        }),
       })
       const json = await res.json().catch(() => null)
       if (!res.ok) throw new Error(json?.error ?? `Save failed (${res.status}).`)
@@ -561,6 +616,12 @@ export default function OcrImport() {
         )}
         {methodNote && (
           <p style={{ fontSize: 13, opacity: 0.75, marginTop: 12 }}>{methodNote}</p>
+        )}
+        {sourcePastPaperId && (
+          <p style={{ fontSize: 13, opacity: 0.75, marginTop: 8 }}>
+            Questions saved from this review will be linked to that past paper (provenance), so their
+            source stays traceable. They are not published by saving.
+          </p>
         )}
 
         <label style={{ display: 'block', fontWeight: 600, marginTop: 16, fontSize: 14 }}>

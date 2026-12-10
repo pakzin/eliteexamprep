@@ -19,6 +19,7 @@ import { PracticeSessions, ReviewItems } from './src/collections/Practice'
 import { Questions } from './src/collections/Questions'
 import { Completions, LearningContents, Lectures, QuizAttempts } from './src/collections/StudyContent'
 import { Users } from './src/collections/Users'
+import { PastPapers } from './src/collections/PastPapers'
 import { cloudinaryAdapter, cloudinaryConfigured } from './src/lib/cloudinary-adapter'
 
 const filename = fileURLToPath(import.meta.url)
@@ -79,6 +80,7 @@ export default buildConfig({
     Subjects,
     Topics,
     Papers,
+    PastPapers,
     Media,
     Questions,
     Lectures,

@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { CheckCircle2, Library } from 'lucide-react'
 import { BookmarkButton } from '@/components/BookmarkButton'
+import { ImportanceBadge } from '@/components/ImportanceBadge'
 import { MathText } from '@/components/MathText'
+import { resolveImportanceDisplay } from '@/lib/question-importance'
 import { getSessionUser } from '@/lib/auth'
 import { getAccessibleTopicIds, getLiveGrants } from '@/lib/grants'
 import { buildLibraryWhere } from '@/lib/library'
@@ -193,6 +195,14 @@ export default async function LibraryPage({
                           <CheckCircle2 className="size-3" aria-hidden="true" /> Completed
                         </Badge>
                       )}
+                      <ImportanceBadge
+                        importance={resolveImportanceDisplay({
+                          isImportant: q.isImportant,
+                          yearsSeen: q.yearsSeen,
+                          timesSeen: q.timesSeen,
+                          importanceScore: q.importanceScore,
+                        })}
+                      />
                     </p>
                     {topicId && (
                       <Link

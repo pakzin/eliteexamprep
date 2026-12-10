@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import { canStudentReadContent, idOf, type Actor } from './access-rules'
 import { getLiveGrants } from './grants'
+import { groupPastPapers, projectPastPaperForReader, type PastPaperBrowseRow } from './past-papers'
 import { projectContentForStudent, validateLearningContent, type LearningContentDocument } from './learning-content'
 import type { SessionUser } from './auth'
 
@@ -115,6 +116,59 @@ export async function loadStudyResources(
       sequence: l.sequence ?? 1,
     })),
   }
+}
+
+/**
+ * Past-paper PDFs visible to this user for one subject, grouped by
+ * year/session. Grant-scoped exactly like study resources: only
+ * published, active rows for subjects covered by a live grant of
+ * the user's organization. The returned rows carry metadata +
+ * sourceUrl only — extractedText is stripped for every reader
+ * here (the collection field access keeps it superAdmin-only
+ * through the API too). Distinct from authored `paper` learning
+ * content: these are source PDFs that open in a new tab.
+ */
+export async function loadPastPapers(
+  payload: Payload,
+  user: SessionUser,
+  subjectId: string,
+): Promise<ReturnType<typeof groupPastPapers>> {
+  if (!user.organizationId) return []
+  const grants = await getLiveGrants(payload, user.organizationId)
+  if (!grants.some((g) => g.subjectId === subjectId)) return []
+  const res = await payload.find({
+    collection: 'pastPapers',
+    where: {
+      and: [
+        { subject: { equals: subjectId } },
+        { status: { equals: 'published' } },
+        { isActive: { equals: true } },
+      ],
+    },
+    limit: 500,
+    depth: 1,
+    overrideAccess: true,
+  })
+  const docs = res.docs.map((doc: any) => projectPastPaperForReader(doc, user.role))
+  const byId = new Map<string, any>(docs.map((d: any) => [String(d.id), d]))
+  const rows: PastPaperBrowseRow[] = docs.map((doc: any) => {
+    const paired = doc.pairedPaper ? byId.get(idOf(doc.pairedPaper) ?? '') : null
+    return {
+      id: String(doc.id),
+      title: doc.title,
+      year: doc.year,
+      session: doc.session,
+      type: doc.type,
+      paperNumber: doc.paperNumber,
+      variant: typeof doc.variant === 'number' ? doc.variant : null,
+      filename: doc.filename,
+      sourceUrl: doc.sourceUrl,
+      pages: typeof doc.pages === 'number' ? doc.pages : null,
+      pairedPaperId: paired ? String(paired.id) : null,
+      pairedSourceUrl: paired ? paired.sourceUrl : null,
+    }
+  })
+  return groupPastPapers(rows)
 }
 
 /**

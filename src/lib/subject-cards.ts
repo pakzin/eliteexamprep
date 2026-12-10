@@ -42,7 +42,11 @@ export interface SubjectCardSummary {
 const CARD_KINDS: SubjectCardKind[] = ['lecture', 'notes', 'quiz', 'paper']
 
 export function examLabelForSubject(subject: SubjectCardSubject): string {
-  return [subject.qualificationName, subject.boardName].filter(Boolean).join(' · ')
+  // Qualification and board names can repeat (e.g. the IB board is
+  // itself named "International Baccalaureate"), so collapse consecutive
+  // duplicates instead of printing the same name twice.
+  const parts = [subject.qualificationName, subject.boardName].filter(Boolean) as string[]
+  return parts.filter((part, i) => part !== parts[i - 1]).join(' · ')
 }
 
 /** Stable motif pick from a subject id, so a card keeps its look. */

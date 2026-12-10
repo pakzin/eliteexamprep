@@ -618,6 +618,111 @@ async function main() {
     console.warn('[seed] Study content skipped:', e instanceof Error ? e.message : e)
   }
 
+  // --- Past-paper PDFs (partner per-PDF records, demo subset): four
+  // real 9709 rows (filenames/source URLs verified against the
+  // partner data), two published QP/MS pairs across two sessions,
+  // for A-Level Mathematics only. No extracted text is seeded —
+  // these rows demonstrate browse + pairing; the full text arrives
+  // via the importer. Distinct from the authored `paper`
+  // learning content above.
+  try {
+    const aLevelSubjectId = lookups.subjects.get('a-level-mathematics')
+    if (aLevelSubjectId) {
+      const demoPapers = [
+        {
+          title: 'Mathematics — May/June 2026 — Paper 1 Variant 1 (Question Paper)',
+          slug: '9709-s26-qp-11',
+          subject: aLevelSubjectId,
+          year: 2026,
+          session: 'may-june',
+          type: 'qp',
+          paperNumber: 1,
+          variant: 1,
+          filename: '9709_s26_qp_11.pdf',
+          paperKey: '9709-2026-may-june-qp-1-1',
+          sourceUrl: 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_qp_11.pdf',
+          pages: 20,
+          charCount: 91711,
+          lowText: false,
+          status: 'published',
+          isActive: true,
+        },
+        {
+          title: 'Mathematics — May/June 2026 — Paper 1 Variant 1 (Mark Scheme)',
+          slug: '9709-s26-ms-11',
+          subject: aLevelSubjectId,
+          year: 2026,
+          session: 'may-june',
+          type: 'ms',
+          paperNumber: 1,
+          variant: 1,
+          filename: '9709_s26_ms_11.pdf',
+          paperKey: '9709-2026-may-june-ms-1-1',
+          sourceUrl: 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s26_ms_11.pdf',
+          pages: 21,
+          charCount: 29070,
+          lowText: false,
+          status: 'published',
+          isActive: true,
+        },
+        {
+          title: 'Mathematics — May/June 2025 — Paper 1 Variant 2 (Question Paper)',
+          slug: '9709-s25-qp-12',
+          subject: aLevelSubjectId,
+          year: 2025,
+          session: 'may-june',
+          type: 'qp',
+          paperNumber: 1,
+          variant: 2,
+          filename: '9709_s25_qp_12.pdf',
+          paperKey: '9709-2025-may-june-qp-1-2',
+          sourceUrl: 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s25_qp_12.pdf',
+          pages: 20,
+          charCount: 83159,
+          lowText: false,
+          status: 'published',
+          isActive: true,
+        },
+        {
+          title: 'Mathematics — May/June 2025 — Paper 1 Variant 2 (Mark Scheme)',
+          slug: '9709-s25-ms-12',
+          subject: aLevelSubjectId,
+          year: 2025,
+          session: 'may-june',
+          type: 'ms',
+          paperNumber: 1,
+          variant: 2,
+          filename: '9709_s25_ms_12.pdf',
+          paperKey: '9709-2025-may-june-ms-1-2',
+          sourceUrl: 'https://pastpapers.papacambridge.com/directories/CAIE/CAIE-pastpapers/upload/9709_s25_ms_12.pdf',
+          pages: 22,
+          charCount: 22688,
+          lowText: false,
+          status: 'published',
+          isActive: true,
+        },
+      ]
+      const paperIds: Record<string, string> = {}
+      for (const paper of demoPapers) {
+        const id = await upsertBySlug(db as never, 'pastPapers', paper.slug, paper, dryRun)
+        if (id) paperIds[paper.slug] = id
+      }
+      const pairs: [string, string][] = [
+        ['9709-s26-qp-11', '9709-s26-ms-11'],
+        ['9709-s25-qp-12', '9709-s25-ms-12'],
+      ]
+      for (const [qpSlug, msSlug] of pairs) {
+        if (!paperIds[qpSlug] || !paperIds[msSlug] || dryRun) continue
+        await db.update({ collection: 'pastPapers', id: paperIds[qpSlug], data: { pairedPaper: paperIds[msSlug] }, overrideAccess: true })
+        await db.update({ collection: 'pastPapers', id: paperIds[msSlug], data: { pairedPaper: paperIds[qpSlug] }, overrideAccess: true })
+      }
+    } else {
+      console.warn('[seed] A-Level Mathematics subject not found; skipping past-paper demo rows.')
+    }
+  } catch (e) {
+    console.warn('[seed] Past-paper demo rows skipped:', e instanceof Error ? e.message : e)
+  }
+
   // --- Demo data for the practice loop, assignments and at-risk flags.
   try {
     const saraId = instituteStudents[0]

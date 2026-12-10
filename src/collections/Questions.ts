@@ -18,7 +18,7 @@ export const Questions: CollectionConfig = {
   slug: 'questions',
   admin: {
     useAsTitle: 'slug',
-    defaultColumns: ['slug', 'topic', 'answerType', 'difficulty', 'marks', 'isActive'],
+    defaultColumns: ['slug', 'topic', 'answerType', 'difficulty', 'marks', 'isImportant', 'isActive'],
     group: 'Content',
   },
   fields: [
@@ -108,6 +108,49 @@ export const Questions: CollectionConfig = {
     },
     { name: 'images', type: 'relationship', relationTo: 'media', hasMany: true },
     { name: 'paper', type: 'relationship', relationTo: 'papers' },
+    {
+      name: 'pastPaper',
+      type: 'relationship',
+      relationTo: 'pastPapers',
+      access: { read: ({ req }) => req.user?.role === 'superAdmin' || req.user?.role === 'orgAdmin' || req.user?.role === 'teacher' },
+      admin: {
+        description:
+          'The source past-paper PDF this question was extracted from (pastPapers row), when known. Different from "paper" (the exam sitting). Staff-only: students never see the link, only the importance marker. Set by the OCR save flow when a question is saved from /admin/ocr?pastPaper=<id>.',
+      },
+    },
+    {
+      name: 'importanceScore',
+      type: 'number',
+      min: 0,
+      admin: {
+        readOnly: true,
+        description:
+          'AUTOMATIC SIGNAL, not a verdict: distinct years the question stem (or stem family) was seen across past papers, from frequency analysis (src/lib/question-importance.ts). Do not edit by hand — it is set by the analysis, and it is distinct from the human "Most important" flag below.',
+      },
+    },
+    {
+      name: 'isImportant',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description:
+          'HUMAN FLAG, set only after super-admin review: this question is confirmed "Most important" and students see that label. Confirming or overriding the automatic signal above is the point of this flag — a question can be flagged here even with a low signal, and a high signal alone shows only as "Frequently asked".',
+      },
+    },
+    {
+      name: 'timesSeen',
+      type: 'number',
+      min: 0,
+      defaultValue: 0,
+      admin: { readOnly: true, description: 'AUTOMATIC SIGNAL: total appearances of the stem family across past papers (one per paper). Set by frequency analysis; see importanceScore.' },
+    },
+    {
+      name: 'yearsSeen',
+      type: 'number',
+      min: 0,
+      defaultValue: 0,
+      admin: { readOnly: true, description: 'AUTOMATIC SIGNAL: distinct years the stem family was seen. Set by frequency analysis; see importanceScore.' },
+    },
     {
       name: 'commandWord',
       type: 'select',

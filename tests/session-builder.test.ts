@@ -98,6 +98,52 @@ describe('buildSessionQuestions', () => {
     expect(result.found).toBe(2)
   })
 
+  it('surfaces important questions first within a difficulty bucket', () => {
+    const questions = [
+      { ...q('plain-1', 't', 'easy') },
+      { ...q('important-1', 't', 'easy'), isImportant: true },
+      { ...q('plain-2', 't', 'easy') },
+    ]
+    const result = buildSessionQuestions({
+      questions,
+      masteryByTopic: [],
+      recentCorrectQuestionIds: [],
+      requestedLength: 1,
+      random: deterministic,
+    })
+    // Length 1 with only easy questions: the hard-target fill
+    // falls through to the shortfall fill, which uses selection
+    // order — the important question wins.
+    expect(result.questionIds).toEqual(['important-1'])
+  })
+
+  it('does not let importance override the fresh-first rule', () => {
+    const questions = [
+      { ...q('important-recent', 't', 'easy'), isImportant: true },
+      { ...q('plain-fresh', 't', 'easy') },
+    ]
+    const result = buildSessionQuestions({
+      questions,
+      masteryByTopic: [],
+      recentCorrectQuestionIds: ['important-recent'],
+      requestedLength: 1,
+      random: deterministic,
+    })
+    expect(result.questionIds).toEqual(['plain-fresh'])
+  })
+
+  it('keeps the previous order when nothing is flagged important', () => {
+    const questions = [q('a', 't', 'easy'), q('b', 't', 'easy'), q('c', 't', 'easy')]
+    const result = buildSessionQuestions({
+      questions,
+      masteryByTopic: [],
+      recentCorrectQuestionIds: [],
+      requestedLength: 2,
+      random: deterministic,
+    })
+    expect(result.questionIds).toEqual(['a', 'b'])
+  })
+
   it('returns an empty selection for an empty pool', () => {
     const result = buildSessionQuestions({
       questions: [],

@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 import { idOf, publicQuestionView } from './access-rules'
+import { resolveImportanceDisplay } from './question-importance'
 import { scheduleReview } from './review-schedule'
 
 export interface SessionAnswer {
@@ -84,6 +85,16 @@ export function publicSessionQuestion(question: any, opts: { timed: boolean }): 
     commandWord: question.commandWord ?? null,
     skills: (question.skills ?? []).map((s: any) => (typeof s === 'object' ? s.skill : s)).filter(Boolean),
     estimatedMinutes: question.estimatedMinutes ?? null,
+    // Importance marker only: the pastPaper link is staff-only and
+    // is never part of this whitelist. The label keeps the human
+    // flag ("Most important") distinct from the automatic signal
+    // ("Frequently asked") — see src/lib/question-importance.ts.
+    importance: resolveImportanceDisplay({
+      isImportant: question.isImportant,
+      yearsSeen: question.yearsSeen,
+      timesSeen: question.timesSeen,
+      importanceScore: question.importanceScore,
+    }),
     topic: question.topic,
     subject: question.subject,
     images: (question.images ?? []).map((img: any) => ({

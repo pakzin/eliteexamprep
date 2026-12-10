@@ -6,7 +6,9 @@ import { MathBlock, MathText } from '@/components/MathText'
 import { MathInput } from '@/components/MathInput'
 import { AiHintButton } from '@/components/AiHintButton'
 import { QuestionDiagram } from '@/components/QuestionDiagram'
+import { ImportanceBadge } from '@/components/ImportanceBadge'
 import { Badge } from '@/components/ui/badge'
+import type { ImportanceDisplay } from '@/lib/question-importance'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -34,6 +36,8 @@ export interface RunnerQuestion {
   difficulty: string
   parts: RunnerPart[]
   images?: { url: string | null; alt: string }[]
+  /** Importance marker from publicSessionQuestion; never carries the pastPaper link. */
+  importance?: ImportanceDisplay
 }
 
 interface Feedback {
@@ -295,6 +299,7 @@ export function SessionRunner({
             <Badge variant="outline" className="capitalize">
               {question.difficulty}
             </Badge>
+            <ImportanceBadge importance={question.importance} />
           </p>
 
           <div className="mt-4">

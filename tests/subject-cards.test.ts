@@ -8,6 +8,17 @@ describe('examLabelForSubject', () => {
     )
   })
 
+  it('collapses a repeated qualification/board name', () => {
+    expect(
+      examLabelForSubject({
+        id: '1',
+        name: 'IB Mathematics: Analysis and Approaches',
+        qualificationName: 'International Baccalaureate',
+        boardName: 'International Baccalaureate',
+      }),
+    ).toBe('International Baccalaureate')
+  })
+
   it('omits missing parts', () => {
     expect(examLabelForSubject({ id: '1', name: 'Maths', qualificationName: 'IGCSE' })).toBe('IGCSE')
     expect(examLabelForSubject({ id: '1', name: 'Maths' })).toBe('')

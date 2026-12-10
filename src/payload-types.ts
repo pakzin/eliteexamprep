@@ -77,6 +77,7 @@ export interface Config {
     subjects: Subject;
     topics: Topic;
     papers: Paper;
+    pastPapers: PastPaper;
     media: Media;
     questions: Question;
     lectures: Lecture;
@@ -109,6 +110,7 @@ export interface Config {
     subjects: SubjectsSelect<false> | SubjectsSelect<true>;
     topics: TopicsSelect<false> | TopicsSelect<true>;
     papers: PapersSelect<false> | PapersSelect<true>;
+    pastPapers: PastPapersSelect<false> | PastPapersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     questions: QuestionsSelect<false> | QuestionsSelect<true>;
     lectures: LecturesSelect<false> | LecturesSelect<true>;
@@ -396,6 +398,65 @@ export interface Paper {
   createdAt: string;
 }
 /**
+ * One row per source PDF (question paper or mark scheme). PDFs are linked, never re-hosted. To extract questions from a paper without re-OCRing it, open /admin/ocr?pastPaper=<id> with the row id.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pastPapers".
+ */
+export interface PastPaper {
+  id: string;
+  title: string;
+  /**
+   * URL-safe, generated from the filename, e.g. 9709-s26-qp-11.
+   */
+  slug: string;
+  subject: string | Subject;
+  year: number;
+  session: 'may-june' | 'oct-nov' | 'feb-march';
+  type: 'qp' | 'ms';
+  paperNumber: number;
+  /**
+   * Leave empty when the paper has no variant — do not invent one.
+   */
+  variant?: number | null;
+  /**
+   * Original PDF filename, e.g. 9709_s26_qp_11.pdf.
+   */
+  filename: string;
+  /**
+   * Dedup key: {code}-{year}-{session}-{type}-{paperNumber}-{variant|none}.
+   */
+  paperKey: string;
+  /**
+   * Link to the source PDF. Students open the paper through this link; the PDF is not hosted by us.
+   */
+  sourceUrl: string;
+  /**
+   * The matching paper on the other side: for a QP, its mark scheme; for an MS, its question paper. Set by the importer.
+   */
+  pairedPaper?: (string | null) | PastPaper;
+  pages?: number | null;
+  charCount?: number | null;
+  /**
+   * True if the PDF yielded very little extractable text.
+   */
+  lowText?: boolean | null;
+  /**
+   * Full text extracted from the PDF. SuperAdmins only — students never receive it. Used for search and for question extraction via /admin/ocr. Do not edit by hand; it can be 80k+ characters.
+   */
+  extractedText?: string | null;
+  /**
+   * Imported as draft, reviewed, then published. Drafts are hidden from students.
+   */
+  status: 'draft' | 'published';
+  /**
+   * Soft delete: uncheck to withdraw without deleting history.
+   */
+  isActive?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "questions".
  */
@@ -455,6 +516,26 @@ export interface Question {
   difficulty: 'easy' | 'medium' | 'hard';
   images?: (string | Media)[] | null;
   paper?: (string | null) | Paper;
+  /**
+   * The source past-paper PDF this question was extracted from (pastPapers row), when known. Different from "paper" (the exam sitting). Staff-only: students never see the link, only the importance marker. Set by the OCR save flow when a question is saved from /admin/ocr?pastPaper=<id>.
+   */
+  pastPaper?: (string | null) | PastPaper;
+  /**
+   * AUTOMATIC SIGNAL, not a verdict: distinct years the question stem (or stem family) was seen across past papers, from frequency analysis (src/lib/question-importance.ts). Do not edit by hand — it is set by the analysis, and it is distinct from the human "Most important" flag below.
+   */
+  importanceScore?: number | null;
+  /**
+   * HUMAN FLAG, set only after super-admin review: this question is confirmed "Most important" and students see that label. Confirming or overriding the automatic signal above is the point of this flag — a question can be flagged here even with a low signal, and a high signal alone shows only as "Frequently asked".
+   */
+  isImportant?: boolean | null;
+  /**
+   * AUTOMATIC SIGNAL: total appearances of the stem family across past papers (one per paper). Set by frequency analysis; see importanceScore.
+   */
+  timesSeen?: number | null;
+  /**
+   * AUTOMATIC SIGNAL: distinct years the stem family was seen. Set by frequency analysis; see importanceScore.
+   */
+  yearsSeen?: number | null;
   /**
    * The command word in the question stem, used for filtering and search.
    */
@@ -900,6 +981,10 @@ export interface PayloadLockedDocument {
         value: string | Paper;
       } | null)
     | ({
+        relationTo: 'pastPapers';
+        value: string | PastPaper;
+      } | null)
+    | ({
         relationTo: 'media';
         value: string | Media;
       } | null)
@@ -1154,6 +1239,32 @@ export interface PapersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pastPapers_select".
+ */
+export interface PastPapersSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  subject?: T;
+  year?: T;
+  session?: T;
+  type?: T;
+  paperNumber?: T;
+  variant?: T;
+  filename?: T;
+  paperKey?: T;
+  sourceUrl?: T;
+  pairedPaper?: T;
+  pages?: T;
+  charCount?: T;
+  lowText?: T;
+  extractedText?: T;
+  status?: T;
+  isActive?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
@@ -1202,6 +1313,11 @@ export interface QuestionsSelect<T extends boolean = true> {
   difficulty?: T;
   images?: T;
   paper?: T;
+  pastPaper?: T;
+  importanceScore?: T;
+  isImportant?: T;
+  timesSeen?: T;
+  yearsSeen?: T;
   commandWord?: T;
   skills?:
     | T

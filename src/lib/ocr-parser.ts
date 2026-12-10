@@ -120,6 +120,15 @@ export function cleanOcrText(text: string): string {
 
 const QUESTION_START = /^(?:Q(?:uestion)?\s*)?(\d{1,2})[.)]\s+(.*)$/i
 const QUESTION_START_BARE = /^(?:Q(?:uestion)?\s*)?(\d{1,2})\s*[:.]?$/
+/**
+ * Real CAIE extracted text uses a bare number for question starts
+ * ("1 Find ...", "2 (a) ..."). A bare-number line is only a
+ * question start when it is the NEXT number in sequence and its
+ * rest starts with a capital or a part label — so a continuation
+ * line like "3 significant figures" mid-question never splits.
+ * See src/lib/past-paper-extraction.ts for the paper-level use.
+ */
+const QUESTION_START_BARE_NUMBER = /^(\d{1,2})\s+(\S.*)$/
 const PART_START = /^\(([a-z])\)\s*(.*)$/
 const PART_START_PLAIN = /^([a-z])[.)]\s+(\S.*)$/
 const MCQ_OPTION = /^[A-D][.)]\s+(.+)$/
@@ -244,6 +253,15 @@ function parseBlock(number: number, rawLines: string[]): OcrQuestionDraft {
     stem = stemLines.map((l) => l.text).join(' ').trim()
     blockMarks = stemLines.reduce((sum, l) => sum + l.marks.reduce((a, b) => a + b, 0), 0)
   }
+  if (hasMcqOptions) {
+    // Real papers put the [n] mark AFTER the last option, on its
+    // own line — those trailing lines are outside stemLines, so
+    // their marks were previously lost and the draft reported
+    // "no marks found". Count them (the [Total: n] form is handled
+    // separately above and is already stripped from line text).
+    const tail = lines.slice(optionStart + options.length)
+    blockMarks += tail.reduce((sum, l) => sum + l.marks.reduce((a, b) => a + b, 0), 0)
+  }
   const marks = totalMarks ?? (blockMarks > 0 ? blockMarks : 1)
   const rawText = rawLines.join('\n')
   const base: Omit<OcrQuestionDraft, 'confidence' | 'confidenceReasons'> = {
@@ -271,28 +289,76 @@ export function splitOcrIntoQuestions(text: string): OcrQuestionDraft[] {
   const lines = cleaned.split('\n')
   const blocks: { number: number; lines: string[] }[] = []
   let current: { number: number; lines: string[] } | null = null
+  let currentHasMarks = false
+  const hasMarkMarker = (text: string): boolean =>
+    /\[\d+\s*(?:marks?)?\]|\[\s*total\s*:?\s*\d+\]|\((\d+)\s*marks?\)/i.test(text)
   for (const line of lines) {
     const start = line.match(QUESTION_START)
     const bare = !start ? line.match(QUESTION_START_BARE) : null
-    if (start) {
+    // Bare-number question start: a HIGHER number than the last
+    // block (not necessarily the next one — diagram-only questions
+    // sometimes have no text-layer number at all, so strict +1
+    // sequencing would strand every later question), with a
+    // capitalised stem or a part label after it, AND only once the
+    // current block already has a marks marker — marks close a
+    // question in real papers, so a bare number inside an unmarked
+    // block is a continuation (diagram label, list item), not a
+    // new question.
+    const bareNumber = !start && !bare ? line.match(QUESTION_START_BARE_NUMBER) : null
+    const higherNumber =
+      blocks.length === 0 ? Number(bareNumber?.[1]) === 1 : Number(bareNumber?.[1]) > blocks[blocks.length - 1].number
+    const bareNumberStart =
+      bareNumber &&
+      higherNumber &&
+      (blocks.length === 0 || currentHasMarks) &&
+      (/^[A-Z(]/.test(bareNumber[2]) || /^(find|calculate|show|prove|sketch|explain|hence)\b/i.test(bareNumber[2]))
+        ? { number: Number(bareNumber[1]), rest: bareNumber[2] }
+        : null
+    if (bareNumberStart) {
+      current = { number: bareNumberStart.number, lines: [bareNumberStart.rest] }
+      blocks.push(current)
+      currentHasMarks = hasMarkMarker(bareNumberStart.rest)
+    } else if (start) {
       const number = Number(start[1])
       if (current && number === current.number) {
         // Same number again (a repeated running header) — keep it in the block.
         current.lines.push(line)
+        currentHasMarks = currentHasMarks || hasMarkMarker(line)
         continue
       }
       current = { number, lines: start[2] ? [start[2]] : [] }
       blocks.push(current)
+      currentHasMarks = hasMarkMarker(start[2] ?? '')
     } else if (bare) {
       const number = Number(bare[1])
       if (current && number === current.number) continue
+      // A bare number is a question start only when it is the next
+      // number in sequence. Anything else is a page number or an
+      // equation fragment flattened onto its own line by the text
+      // layer ("2", "8" from superscripts) — it stays in the
+      // current block instead of opening a phantom question.
+      const expectedBare = blocks.length === 0 ? 1 : blocks[blocks.length - 1].number + 1
+      if (number !== expectedBare) {
+        if (current) {
+          current.lines.push(line)
+          currentHasMarks = currentHasMarks || hasMarkMarker(line)
+        } else {
+          current = { number: 1, lines: [line] }
+          blocks.push(current)
+          currentHasMarks = hasMarkMarker(line)
+        }
+        continue
+      }
       current = { number, lines: [] }
       blocks.push(current)
+      currentHasMarks = false
     } else if (current) {
       current.lines.push(line)
+      currentHasMarks = currentHasMarks || hasMarkMarker(line)
     } else {
       current = { number: 1, lines: [line] }
       blocks.push(current)
+      currentHasMarks = hasMarkMarker(line)
     }
   }
   return blocks

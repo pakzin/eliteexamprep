@@ -2783,3 +2783,544 @@ no new dependencies).
 - The stale "Subject" fallback and label-gate fixes above were
   covered by the new unit tests and the re-run smoke spec, not
   by a separate regression test file.
+
+## Push 2026-12-09 — UI redesign (neutral palette, subject cards, Today)
+
+- Pushed 2026-12-09 (user-approved) as snapshot commit
+  da9fe774144ad80326aa5a8e5f9d01f7605fb086 on pakzin/eliteexamprep
+  main: 329 UTF-8 files. Excluded as before: 6 binary images
+  (their GitHub copies remain) and deleted src/components/SignOutButton.tsx
+  (its GitHub copy remains). .ui-redesign/ screenshots are gitignored
+  and were not pushed. Remote head matched the prior sync record
+  (601bb249) before pushing; remote vercel.json blob SHA matched local.
+- Vercel deployment dpl_Ch6TakX78HyTiCSpxEBGcs4JU4hb from that commit
+  reached READY. Live checks: /api/health 200, homepage 200,
+  /app/study and /app 307 (unauthenticated redirects, expected).
+  The IB subject-card label duplication ("International Baccalaureate ·
+  International Baccalaureate") was left as-is at the user's push
+  approval. This log entry itself is local-only until the next push.
+
+## Partner past papers integration (2026-12-10) — BUILT and TESTED
+
+Date: 2026-12-10. Brief: integrate the partner's Past Papers work
+into the live app, maths-first, without rewriting anything or
+changing the stack. Environment: fresh local PostgreSQL 16 on
+http://localhost:3000 (never 127.0.0.1; Origin header for
+cookie-auth API calls; Chromium headless shell only). The
+project `.env` (Neon URI) was never used and never edited; all
+commands used local env overrides from /tmp. The partner zip was
+read read-only from /tmp/partner-check/elite-exam-prep (never
+written to, never committed); the partner seed script was never
+run against any database. No GitHub push, no Vercel changes, no
+credentials/sign-ins beyond the local seeded demo accounts, no
+migrate/seed against Neon, no Cloudinary/Brevo/Sentry/AI-key work.
+
+### Phase 0 — Baseline (before changing anything: unit/build only)
+
+Run first, before any code change: `npm run typecheck` clean;
+`npm test` 350/350 Vitest across 37 files; `npm run build` clean.
+This re-confirms the parent's verified baseline on this tree
+exactly. The representative Playwright subset could NOT be run
+before the code changes (no local database existed yet in this
+workspace — PostgreSQL had to be installed and the cluster
+created first), so the e2e baseline was established on the fresh
+database after implementation instead, and is reported honestly
+below: the first journeys run failed one pre-existing test (see
+"Bug found" below) and skipped the rest of its serial describe.
+Pre-change e2e state in this run therefore rests on the earlier
+runs recorded in this log, not on a fresh pre-change run.
+
+### Fit analysis (verified against the partner copy + live code)
+
+Partner facts confirmed by reading the extracted copy (not
+assumed): 17 subject files, 2,291 papers (2,227 in data/text/*.json
++ 64 for 4024.json beside it); JSON values are stringly typed
+(year/paper/variant/chars as strings — the importer coerces);
+JSON `level` says "O Level" for all four 97xx files; longest
+extracted text 118,612 chars (9701); 2059/3247 store paper 0 for
+QPs; 4 QPs are unpaired in the data (the seed script's note).
+Full-directory dry run below reconciles: 336 mapped + 1,955
+skipped = 2,291.
+
+What fits / what does not, and why:
+
+- FITS, new collection (decision: new `pastPapers`, NOT an
+  extension of `papers`). The live app already has `papers` (one
+  row per exam sitting; `questions.paper` links to it and a hook
+  denormalises board/year from it) and authored `learningContents`
+  kind='paper' (interactive practice papers with questions). The
+  partner model is a third concept — one row per source PDF.
+  Changing `papers` semantics would have broken the question
+  link; a new collection keeps all three distinct, including in
+  UI copy ("Past paper PDFs" vs the practice papers above).
+- FITS, grant scoping: the `grantScopedRead` pattern from
+  src/collections/StudyContent.ts (subject in the student's
+  org's live grants + isActive + published for students) is
+  reused verbatim in shape for pastPapers, with the Lectures
+  variant for staff (drafts visible to orgAdmins/teachers for
+  review). Pure rules in src/lib/access-rules.ts
+  (`canReadPastPaper` / `canStudentReadPastPaper`) + tests.
+- DOES NOT FIT, subject identity: live Subjects have slug/name/
+  qualification/board and no syllabus-code field; partner data
+  keys by code. The importer resolves code -> live subject ONLY
+  through the explicit committed mapping
+  `PAST_PAPER_SUBJECT_SLUGS` in src/lib/past-papers.ts (9709 ->
+  a-level-mathematics; 4024 and 4037 -> null, because those
+  maths syllabuses have no row in the live curriculum and
+  mapping them onto IGCSE/IB Mathematics would mislabel them;
+  every other code is unknown). Unresolvable papers SKIP with
+  a logged reason. Subjects, qualifications and grants are
+  never auto-created from partner data. Consequence: only 9709
+  imports today; 4024 (64) + 4037 (64) skip until the
+  curriculum adds those subjects.
+- DOES NOT FIT, partner access: the partner app is public-read
+  with any-signed-in-user writes and a 5-collection SQLite
+  schema. None of that was carried over: writes are
+  superAdmin-only and reads are grant-scoped, and
+  `extractedText` is superAdmin-only at field level.
+- KEPT: the IB label fix in src/lib/subject-cards.ts
+  (`examLabelForSubject` collapsing consecutive duplicate
+  qualification/board names) — that file was not touched.
+- The 2059/3247 filename fix is kept in `parsePaperVariant`
+  with a comment, although both codes are non-maths and are
+  never imported.
+
+### What was built
+
+1. **Collection** `pastPapers` (src/collections/PastPapers.ts,
+   registered in payload.config.ts): subject, year, session
+   (may-june/oct-nov/feb-march), type (qp/ms), paperNumber,
+   variant, filename (unique), slug (unique), paperKey (unique
+   dedupe key), sourceUrl (link only, never re-host), pairedPaper
+   self-relationship, pages, charCount, lowText, extractedText
+   (textarea, maxLength 200000), status draft/published
+   (default draft), isActive. One NEW migration
+   `20261210_054440` created with `npm run migrate:create`
+   (Payload-generated; no existing migration edited) and
+   applied locally. Generated Payload types regenerated
+   (`npm run generate:types`).
+2. **Import path, no data files in the repo.** Pure mapping in
+   src/lib/past-papers.ts (level-from-code, 2059/3247 fix,
+   paperKey/pairKey, slug/title, row validation with skip
+   reasons) + src/lib/past-paper-import.ts (subject-file
+   parsing, directory reading incl. the partner `text/`
+   layout, dedupe within a run, upsert-by-paperKey + QP/MS
+   pairing). CLI: scripts/import-past-papers.ts
+   (`npm run import:past-papers`, --dir/--file/--codes/
+   --dry-run) reading from `PAST_PAPERS_JSON_DIR` (documented
+   in .env.example with no value). Route: superAdmin-only
+   POST /api/app/past-papers/import (Zod body, preview then
+   confirm, same mapper). Both import as draft and pair
+   afterwards. Only a small hand-written fixture is committed:
+   tests/fixtures/past-papers-9709.json (3 rows, synthetic
+   text, example.invalid URLs, deliberately carrying the
+   partner's wrong "O Level" level to prove it is ignored).
+3. **Student browse** in /app/study (per-subject view):
+   `loadPastPapers` (src/lib/study.ts, grant-scoped,
+   published/active only, extractedText stripped) +
+   grouping/counting in src/lib/past-papers.ts
+   (`groupPastPapers`: year desc, May/June → Oct/Nov →
+   Feb/March, qp before ms). Section "Past paper PDFs"
+   grouped by year/session, QP/MS pairing visible as a link
+   to the paired paper, each paper opening its sourceUrl in
+   a new tab. No chapter/lesson hierarchy was built. Subject
+   card counts are unchanged (they count authored content).
+4. **OCR bridge, minimal only.** /admin/ocr?pastPaper=<id>
+   prefills the OCR review screen from the row's extracted
+   text via the Payload REST API (field-level access returns
+   the text to superAdmins only), sets the slug prefix/title/
+   year from the row, and parses rows immediately — no
+   re-OCR, no new route, no server round-trip beyond the
+   existing REST fetch. The collection description documents
+   the URL pattern.
+5. **Seed demo data** (scripts/seed.ts): 4 real 9709 rows
+   (filenames, source URLs, page/char counts verified
+   against the partner file), two published QP/MS pairs
+   (May/June 2026 Paper 1 Variant 1; May/June 2025 Paper 1
+   Variant 2), A-Level Mathematics only, no extracted text
+   seeded. No non-maths subjects in seed or grants.
+6. **Docs:** README.md (new Past-paper PDFs section +
+   structure/script lines), .env.example
+   (PAST_PAPERS_JSON_DIR). No new dependencies, no new UI
+   framework, neutral palette, existing components reused
+   (PageHeader/Card/Badge).
+
+### What was tested and how (all actually run, exact counts)
+
+- `npm run typecheck`: clean (one error found and fixed
+  during the run: the script used `readFileSync` from
+  node:fs/promises; generated types had to be regenerated
+  for the new collection first).
+- `npm test`: **365/365 Vitest across 38 files** (350
+  baseline + 15 new in tests/past-papers.test.ts: level
+  derivation, subject resolution incl. 4024/4037 skip,
+  2059/3247 fix, row mapping incl. string coercion and
+  skip reasons, fixture end-to-end mapping + dedupe,
+  grouping order/labels, grant-scoping/access rules incl.
+  extractedText hidden from students/staff).
+- `npm run build`: clean (production build, after all
+  source changes).
+- **Importer against the REAL partner data (read-only
+  source, local test DB only):** --codes 9709 --dry-run:
+  336 mapped, 0 skipped. Full directory --dry-run: 336
+  mapped, 1,955 skipped (2,291 total; skips are non-maths
+  codes and 4024/4037 with no live subject). Real import:
+  332 created + 4 updated (the seeded rows, matched by
+  paperKey), 168 QP/MS pairs linked; re-run: 0 created,
+  336 updated, 168 pairs (idempotent). DB check after
+  import: 336 draft rows, all 336 paired, all 336 with
+  extracted text, max charCount 94,065. NOTE: importing
+  re-asserts draft status, so the 4 seeded published rows
+  became drafts in that test database — the fresh database
+  used for e2e was re-created afterwards (see below), and
+  this is the documented importer behaviour (draft for
+  review), not a bug.
+- **Playwright** (fresh DB: migrations + seed; dev server
+  http://localhost:3000): new e2e/past-papers.spec.ts
+  **3/3 pass** — (a) superAdmin import route: preview
+  writes nothing (wouldImport 3, skipped 0), confirm
+  creates drafts and pairs QP/MS; (b) student browse:
+  published granted-subject papers grouped by year/session
+  with paired links and new-tab source links, drafts
+  hidden, an ungranted-subject published row absent from
+  both the student REST list and the study library, and no
+  `extractedText` key in any student REST document; (c)
+  OCR bridge: superAdmin REST sees extractedText, and
+  /admin/ocr?pastPaper=<id> prefills the source text with
+  the "no re-OCR needed" note. The spec deletes its
+  fixture rows + test subject in afterAll; seats checked
+  afterwards (3 active Demo Institute students, the one
+  e2e student suspended).
+- **Regression subset, same fresh DB:** e2e/journeys.spec.ts
+  + e2e/tutor.spec.ts + e2e/ui-redesign.spec.ts **17/17
+  pass** (13 journeys + 1 tutor + 3 redesign) after the
+  one fix below. The first journeys run in this cycle was
+  5 passed / 1 failed / 7 did not run (serial describe
+  skips the rest after a failure); the failure is recorded
+  below and was not caused by this work.
+- **Bug found (pre-existing, test-only fix):** the journeys
+  heatmap-assignment test failed with a Playwright strict
+  mode violation — the assignment title appears twice on
+  the rebuilt Today page ("Up next" and "Assigned to
+  you"). The assignment WAS created and visible; only the
+  locator was ambiguous. Fixed in e2e/journeys.spec.ts
+  (`.first()` + comment). No app code was changed for it.
+  The leftover assignment row from the failed run was
+  deleted from the test DB before re-running.
+- **Bug found (own test bug, fixed):** the first
+  past-papers run asserted the first source link was a
+  fixture URL; groups sort newest-first, so the first link
+  is a seeded 2026 row. Fixed to count fixture vs seeded
+  links separately (3 + 4). No app code changed.
+- `npm run verify:services` was NOT re-run in this cycle
+  (no service configuration changed; Database PASS /
+  Cloudinary + Brevo SKIPPED stands from the prior run).
+- External services exercised: local PostgreSQL 16 only.
+  Neon, Cloudinary, Brevo, Sentry and the AI provider are
+  code-only / unconfigured in this run, as before.
+
+### NOT done or untested
+
+- The full Playwright suite was NOT re-run (phase5, sprint2,
+  sprint3, phase6-landing specs); only journeys, tutor,
+  ui-redesign and the new past-papers spec ran in this cycle.
+- 4024/4037 cannot be imported until the live curriculum
+  gains those subjects (mapping returns null by design).
+  Importing the other 14 non-maths subjects is intentionally
+  unsupported.
+- The OCR bridge was verified with short fixture text only,
+  not with a full ~90k-char extracted text in a browser, and
+  no question extraction from a real paper was run end to
+  end. The bridge is prefill-only by design (see above).
+- The import route was exercised with the 3-row fixture
+  only, not with a full-size (~MB) subject file; the 25MB
+  body cap is untested at the limit.
+- No live-site check (no push, no Vercel changes). The
+  migration must run against Neon (`npm run migrate`) and
+  the seed re-run from the operator's machine before the
+  feature appears live; the importer must never be pointed
+  at Neon casually (it writes rows).
+- Audit-log insert failures appear in the dev-server log
+  during the org-wizard journey (pre-existing noise,
+  unrelated to past papers; tests still pass).
+- Screen-reader pass, Sentry, Lighthouse mobile, and the
+  60-student heatmap check remain as previously recorded —
+  untouched by this work.
+
+## Past-paper preparation sprint — Phase 1 foundation (2026-12-10) — BUILT and TESTED, stopped at a clean boundary
+
+Date: 2026-12-10. Brief: provenance schema for questions extracted
+from past papers, an extraction spike on real 9709 data, an
+importance prototype, and a student preparation surface — with
+the definition of "very important" and the lecture-linkage
+approach left open. No push, no Vercel changes, no Neon, no
+credentials. Worked against local PostgreSQL 16 only, with the
+project `.env` untouched (it points at Neon): all local commands
+used a `DATABASE_URI` override to a local database. The partner
+zip was re-extracted read-only to `/tmp/partner-spike` (never
+written into, never committed); the spike report lives at
+`/tmp/past-paper-spike-report.json`, outside the repo.
+
+### 1. Provenance schema — ONE new migration
+
+Migration `20261210_072356` (created with
+`npm run migrate:create`; no existing migration edited) adds
+exactly five columns to `questions`: `past_paper_id` (FK to
+`pastPapers`, SET NULL on delete, indexed), `importance_score`
+(numeric), `isImportant` (boolean, default false),
+`times_seen` / `years_seen` (numeric, default 0). Applied to
+the local working database and to a fresh scratch database (see
+verification below).
+
+- `pastPaper` is staff-only at field level (superAdmin/orgAdmin/
+  teacher, same pattern as `correctAnswer`); students never
+  receive the link. It is distinct from `paper` (the exam
+  sitting). Unit-tested statement of the rule:
+  `canReadQuestionPastPaperLink` in `src/lib/access-rules.ts`
+  (`tests/question-provenance-access.test.ts`).
+- The computed signal vs the human flag stay distinguishable in
+  the collection admin descriptions, in code
+  (`src/lib/question-importance.ts`), and in student copy:
+  `importanceScore`/`timesSeen`/`yearsSeen` are read-only
+  "AUTOMATIC SIGNAL" fields; `isImportant` is the "HUMAN FLAG".
+  Students see "Most important" only for the flag, "Frequently
+  asked" for the signal alone.
+- The import route accepts a batch `pastPaperId` (validated:
+  must be an existing `pastPapers` row, 400 otherwise; ignored
+  on preview) and the OCR save flow sends it when the review
+  was opened from `/admin/ocr?pastPaper=<id>`, so saved
+  questions link to their source paper. Saving still requires
+  a topic + correct answer per row and publishes nothing.
+
+### 2. Extraction spike on REAL data (9709, 2022–2026, read-only)
+
+Script `scripts/spike-extract-9709.ts`
+(`npm run spike:extract-9709`, `PAST_PAPERS_JSON_DIR` outside
+the repo, no database access, report to `/tmp`). It runs the
+existing parser over real QP `extractedText`, adapted only via
+the new `src/lib/past-paper-extraction.ts` (furniture stripping
++ end-of-paper cut, then the unchanged parser), plus two
+guarded parser fixes found by the spike itself (see below).
+Final run, 168 QP papers (all 9709 QPs, 2022–2026):
+
+- Candidates parsed: **1,260** (7.5 per paper; per-paper
+  averages 5.8–9.9 by paper number). Total marks 9,697.
+- Marks captured: **1,243/1,260 (98.7%)**. With parts:
+  918/1,260 (72.9%). With a stem-level command word: only
+  64/1,260 (5.1%) — command words mostly live in part texts,
+  not stems, so stem-level capture is poor; noted, not fixed.
+- Low-confidence (<50%) candidates: **0**. That does NOT mean
+  the stems are clean: confidence only measures marks presence,
+  stem length and weird characters after furniture stripping.
+  Notation flattening is pervasive (superscripts flattened to
+  plain digits, `cos θ` rendered `cosi`, inequalities as
+  `0 1 i 1`), and diagram-only questions have no text-layer
+  number or stem at all.
+- Manual check, Oct/Nov 2025 Paper 1 (9709_w25_qp_11, 11 real
+  questions): **9 drafts**. Q1–Q5 and Q9–Q11 correct with
+  plausible marks (4/5/5/6/7/8/7/11); Q7/Q8 (sector + area
+  diagram questions) merged into the Q6 draft (22 marks)
+  because their numbers/stems live only in the diagram. A
+  human must split such drafts in review; the parser must
+  never invent the boundary.
+- Failures with examples (from the report, first 12 kept):
+  `9709_s26_qp_15` Q2 "A tank is being filled with water…"
+  (no marks found); `9709_s26_qp_45` Q1 stem is cover text
+  (question 1 not found in that 2026 paper's layout);
+  short stems that are genuinely 1-mark questions, e.g.
+  "Find 6sin2xdx." (flag, not defect).
+- Mark schemes: 168 MS rows checked, 7,393 question-key
+  lines. The MS format is tabular method-mark prose
+  ("Question / Answer / Marks / Guidance" with M1/A1/B1
+  steps, e.g. `1 Use of b2 – 4ac *M1`), NOT `1. <answer>`
+  lines, so the existing mark-scheme reader yields no usable
+  correct answers. Candidates stay blocked until a human
+  supplies topic + answer from the mark scheme. Extraction
+  never invents answers and nothing auto-publishes.
+- Parser fixes the spike forced (both unit-tested, existing
+  parser tests still pass):
+  - Bare question numbers (`1 Find …`, no dot) now split,
+    guarded: higher-than-last number + capitalised stem/part
+    label + current block already has a marks marker, so a
+    bare number inside an unmarked question does not split,
+    and a missing diagram-only number does not strand later
+    questions. Bare-alone digit lines are sequential-only, so
+    equation fragments (`2`, `8` from flattened superscripts)
+    no longer open phantom questions.
+  - MCQ `[n]` marks after the last option are now counted
+    (they were dropped, so MCQ drafts reported "no marks").
+  - Extraction layer drops `(cid:…)` artefacts, barcode
+    lines, dotted answer space, upside-down margin words
+    (`NIGRAM/SIHT/…`), ©/turn-over lines, and cuts
+    Additional/Blank-page end matter.
+
+### 3. Importance prototype (pure lib, tested)
+
+`src/lib/question-importance.ts`: stem-family normalization
+(numbers → `#`, single-letter variables → `v`, letter/digit
+runs split so `3kx2` groups with `2kx5`), frequency analysis
+(one count per paper; score = distinct years; threshold
+parameterized, default 3+ distinct years), and display
+resolution (human flag → "Most important", signal-only →
+"Frequently asked", else nothing). Tested on fixtures and on
+real 9709 stem shapes (quadratic-roots family across 3 years
+groups correctly).
+
+**Finding (honest, and it changes the open question):**
+stem families almost never repeat across years — 1,172
+distinct families from 1,254 occurrences: 1,169 seen in 1
+year, 3 in 2 years, **0 in 3+ years**. At the default
+threshold the automatic signal surfaces nothing. CAIE writes
+fresh wordings each sitting; repetition lives at topic/skill
+level, not stem level. The prototype code is correct and
+parameterized, but stem frequency alone does NOT define "very
+important" for 9709 2022–2026. The human flag is the only
+working importance mechanism today. No batch job applies
+frequency results to questions yet (deliberate: nothing to
+apply until the definition is settled).
+
+### 4. Student preparation surface
+
+- Session-builder weighting (`src/lib/session-builder.ts`):
+  `BuilderQuestion.isImportant` sorts important questions
+  first within their difficulty bucket, after the fresh-first
+  rule and before topic priority; difficulty balance and the
+  7-day rule are unchanged, and with no flags set the order
+  is identical to before. The builder is agnostic to how the
+  flag was set. The sessions route resolves it as human flag
+  OR frequency signal (3+ years).
+- Marker display: shared `ImportanceBadge` component
+  (amber `warning` badge for "Most important", neutral
+  outline badge for "Frequently asked", nothing otherwise),
+  shown in the library, in single-question practice
+  (`PracticeForm`), and in the session runner
+  (`SessionRunner`, via the `importance` field on
+  `publicSessionQuestion` — the `pastPaper` link is never in
+  that whitelist). Neutral palette kept; semantic amber only
+  for the confirmed flag.
+- The subject-cards label fix (`src/lib/subject-cards.ts`)
+  was left untouched, as required.
+
+### Lecture-linkage design (NOT built — options + recommendation)
+
+Correction to the brief's grounded facts, found by reading the
+code: `learningContents` ALREADY has `topic` and `lecture`
+relationships, resolved from the document's labels by the
+collection hook — lecture-kind content is placed under a
+`lectures` outline row and a topic. What does not exist is any
+link from a *question* to a lecture, nor from a `lectures`
+outline row to a topic (outlines carry subject + sequence
+only). Options:
+
+- **A. Topic link on `lectures` outlines** (`lectures.topic`):
+  one migration; a super admin assigns each lecture outline
+  to its chapter. Questions then reach a lecture indirectly
+  (same topic). Cost: manual assignment for every outline;
+  imprecise when a topic has several lectures.
+- **B. Lecture reference on questions** (`questions.lecture`
+  → `lectures`): one migration; per-question, set at OCR
+  review time (the reviewer already picks a topic). Most
+  precise; most review effort; one question → one lecture
+  only.
+- **C. Topic-only provenance, no lecture link**: no migration.
+  A question's chapter is its existing `topic`; its lecture(s)
+  are the lecture-kind `learningContents` rows sharing that
+  topic. Imprecise (several lectures per topic) but honest
+  and free.
+- **Recommendation: C now, B later if needed.** "Which
+  chapter/lecture is this question from" is answered today
+  by topic + the lectures listed under it; building B
+  before any question actually needs lecture-level targeting
+  adds review burden for no student-facing gain. If the
+  pilot shows students need "practise the questions from
+  this lecture", build B and backfill from the OCR review
+  screen. Do not build A: it duplicates C's imprecision
+  with a migration's worth of manual assignment.
+
+### Verification (all actually run, exact counts)
+
+- `npm run typecheck`: clean.
+- `npm test`: **394/394 Vitest pass across 41 files** (was
+  365 across 38 in the previous cycle). New: 10
+  question-importance tests, 9 past-paper-extraction tests
+  (incl. end-matter cut + marks-guard + missing-number
+  cases), 2 provenance-access tests, 3 session-builder
+  weighting tests, 3 session-projection tests. Two real bugs
+  found by the new tests and fixed in the run (MCQ trailing
+  marks; bare-number over/under-splitting — see §2).
+- `npm run build`: production build passes.
+- Playwright, fresh scratch database `elite_pastpaper_e2e`
+  (created empty, all migrations applied, seed re-run,
+  super admin bootstrapped; dropped after the run):
+  `e2e/past-paper-prep.spec.ts` **5/5** — provenance link
+  staff-only / marker visible to students; library "Most
+  important" + "Frequently asked" markers; session weighting
+  (important question first in a dedicated 2-question topic);
+  OCR bridge parses the past-paper text into 3 review rows
+  and save stays blocked without topic/answer (nothing
+  written, verified via the API); import route rejects an
+  unknown `pastPaperId`, previews without writing, links a
+  known one on confirm. The spec hard-deletes everything it
+  creates in `afterAll` (questions, session, past-paper row,
+  both topics) so later specs see a seeded database — this
+  mattered: an earlier version left the topics behind and
+  the journeys progress-table test failed (Sara pushed off
+  page 1 by the extra per-topic rows); fixed by the cleanup
+  and re-verified on a reset database.
+- Regression on the same reset scratch database:
+  `e2e/past-papers.spec.ts` **3/3** and `e2e/journeys.spec.ts`
+  **13/13** (rerun with a Playwright-managed dev server, which
+  supplies `CRON_SECRET`/`LOGIN_LOCK_MS` via
+  `playwright.config.ts`). In an earlier combined run the
+  digest journey failed only because the dev server had been
+  started by hand without `CRON_SECRET` in its environment —
+  an environment artefact, not a code regression; the rerun
+  proves the route. Combined run before that: 15 passed, 1
+  env-artefact failure, 5 skipped by serial abort.
+- Spike re-run after the parser fixes: see §2 numbers
+  (report at `/tmp/past-paper-spike-report.json`).
+- No new environment variable: the threshold is a code
+  constant (`DEFAULT_IMPORTANCE_MIN_YEARS`) and the spike
+  reuses `PAST_PAPERS_JSON_DIR`, already in `.env.example`.
+  README gained a "Question provenance and importance"
+  section; `.env.example` needed no change.
+
+### NOT done / untested + open questions
+
+- NOT built: the lecture→topic migration (designed above,
+  recommended against for now); a batch job/route applying
+  frequency analysis to `questions` rows; mark-scheme answer
+  extraction (tabular prose — see §2); 4024/4037 (no
+  curriculum rows; importer still maps them to null).
+- NOT exercised: a real PDF through the browser OCR path
+  (e2e proves the extracted-text prefill + review + blocked
+  save; the PDF/Tesseract path itself was not run with a
+  real file in this sprint); the frequency analysis against
+  a database (spike is file-only, by design); Neon, Vercel,
+  Cloudinary, Brevo (untouched, as required).
+- The seed process on the scratch database wrote all rows
+  but did not exit on its own within ~4 minutes (data
+  verified complete by row counts; the process was killed
+  and e2e proceeded normally). Pre-existing behaviour, not
+  investigated further here; worth noting if it recurs.
+- OPEN QUESTIONS (not decided — everything built is
+  parameterized/reviewable):
+  (a) Final definition of "very important": frequency
+  threshold vs hand-picked vs both. Evidence from this
+  sprint: stem frequency yields nothing at 3+ years;
+  candidates are topic/skill-level frequency, a lower
+  threshold, or human curation alone.
+  (b) Lecture linkage: options A/B/C above; recommendation
+  C now, B later.
+  (c) Extraction stays review-only: assumed yes; the spike
+  strengthens the case (diagram loss + unparseable mark
+  schemes). Nothing in this sprint auto-publishes.
+  (d) Scope: 9709 2022–2026 only in the spike. 4024/4037
+  need curriculum rows first (and their own spike run);
+  the 14 non-maths subjects stay unsupported.
+- No GitHub push, no Vercel changes. The new migration
+  (`20261210_072356`) must run against Neon (via a Vercel
+  build / `npm run migrate` from the operator's machine)
+  before any of this appears live. Partner JSON was never
+  committed (verified: no partner file under the repo; the
+  only 9709 JSON in the tree is the 3-row test fixture).

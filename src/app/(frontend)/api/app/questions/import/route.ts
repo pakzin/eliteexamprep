@@ -9,6 +9,12 @@ const importSchema = z.object({
   format: z.enum(['csv', 'json']),
   data: z.string().min(1, 'Upload or paste the import file.').max(2_000_000),
   confirm: z.boolean().default(false),
+  // Batch provenance, used by the OCR save flow
+  // (/admin/ocr?pastPaper=<id>): when supplied, every question
+  // saved by this batch links to that pastPapers row. It must be
+  // an existing row — never invented — and it is ignored on
+  // preview (confirm=false). It does not publish anything.
+  pastPaperId: z.string().min(1).optional(),
 })
 
 /**
@@ -29,8 +35,17 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues.map((i) => i.message).join('; ') }, { status: 400 })
   }
-  const { format, data, confirm } = parsed.data
+  const { format, data, confirm, pastPaperId } = parsed.data
   const payload = await getPayloadClient()
+
+  if (pastPaperId) {
+    const paper = await payload
+      .findByID({ collection: 'pastPapers', id: pastPaperId, depth: 0, overrideAccess: true })
+      .catch(() => null)
+    if (!paper) {
+      return NextResponse.json({ error: 'Unknown pastPaperId: no such past paper exists.' }, { status: 400 })
+    }
+  }
 
   let rawRows: Record<string, unknown>[] = []
   const parseErrors: { line: number; message: string }[] = []
@@ -79,6 +94,7 @@ export async function POST(request: NextRequest) {
     void _images
     const doc: Record<string, unknown> = { ...rest }
     if (paper) doc.paper = paper
+    if (pastPaperId) doc.pastPaper = pastPaperId
     // Skills arrive as plain strings; the collection stores array rows.
     if (Array.isArray(doc.skills)) {
       doc.skills = (doc.skills as string[]).map((skill) => ({ skill }))

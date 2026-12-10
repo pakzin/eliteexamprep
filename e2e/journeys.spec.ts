@@ -228,7 +228,10 @@ test.describe.serial('Elite Exam Prep journeys (seeded database)', () => {
     await loginAs(page, STUDENT)
     await dismissTour(page)
     await expect(page).toHaveURL(/\/app/)
-    await expect(page.getByText(title)).toBeVisible()
+    // The rebuilt Today page lists an assignment in both "Up next"
+    // and "Assigned to you" — either sighting proves the student
+    // sees it; strict mode needs exactly one locator.
+    await expect(page.getByText(title).first()).toBeVisible()
 
     // Clean up: delete the assignment so later runs start clean.
     const found = await adminCtx.get(`/api/assignments?where[title][equals]=${encodeURIComponent(title)}&limit=1&depth=0`, { headers: API_HEADERS })

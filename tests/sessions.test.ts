@@ -1,5 +1,50 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeQuestionImages, toRelativeMediaUrl } from '../src/lib/sessions'
+import { normalizeQuestionImages, publicSessionQuestion, toRelativeMediaUrl } from '../src/lib/sessions'
+
+describe('publicSessionQuestion importance projection', () => {
+  const base: Record<string, unknown> = {
+    id: 'q1',
+    slug: 'q1',
+    text: 'Find x.',
+    answerType: 'numeric',
+    options: [],
+    hints: [],
+    marks: 2,
+    difficulty: 'easy',
+    commandWord: 'find',
+    skills: [],
+    estimatedMinutes: 2,
+    topic: 't1',
+    subject: 's1',
+    images: [],
+    correctAnswer: '3',
+    workedSolution: 'Because.',
+    parts: [],
+  }
+  it('carries the importance marker and never the pastPaper link', () => {
+    const projected = publicSessionQuestion(
+      { ...base, isImportant: true, yearsSeen: 4, timesSeen: 6, importanceScore: 4, pastPaper: 'pp1' },
+      { timed: false },
+    )
+    expect(projected.importance.label).toBe('most-important')
+    expect(projected.importance.yearsSeen).toBe(4)
+    expect(projected.pastPaper).toBeUndefined()
+    expect(projected.correctAnswer).toBeUndefined()
+  })
+  it('labels a signal-only question "Frequently asked"', () => {
+    const projected = publicSessionQuestion(
+      { ...base, isImportant: false, yearsSeen: 3, timesSeen: 3, importanceScore: 3 },
+      { timed: false },
+    )
+    expect(projected.importance.label).toBe('frequently-asked')
+    expect(projected.importance.signalOnly).toBe(true)
+  })
+  it('adds no marker for an unflagged, rarely-seen question', () => {
+    const projected = publicSessionQuestion({ ...base, isImportant: false, yearsSeen: 1, timesSeen: 1 }, { timed: false })
+    expect(projected.importance.label).toBeNull()
+    expect(projected.importance.important).toBe(false)
+  })
+})
 
 describe('normalizeQuestionImages', () => {
   it('prefers the Cloudinary secure URL and keeps alt text', () => {

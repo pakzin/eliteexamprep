@@ -24,6 +24,17 @@ export interface BuilderQuestion {
   subjectId?: string
   difficulty: Difficulty
   marks?: number
+  /**
+   * Importance for session weighting: true when the question is
+   * human-flagged (isImportant) OR its automatic frequency signal
+   * meets the threshold (see src/lib/question-importance.ts). The
+   * caller resolves the two signals into this one boolean; the
+   * builder stays agnostic about how it was set. Important
+   * questions sort ahead of unflagged ones within their difficulty
+   * bucket, after the fresh-first rule — weighting, not a
+   * guarantee: difficulty balance and topic priority still apply.
+   */
+  isImportant?: boolean
 }
 
 export interface TopicMasteryInput {
@@ -148,26 +159,26 @@ export function buildSessionQuestions(input: BuildSessionInput): BuildSessionRes
       count--
     }
   }
-  // Fill difficulty targets first (fresh questions come first in each
-  // bucket because stale ones were appended to `pool` last and the
-  // stable sort keeps that order within equal topic priority — so
-  // re-sort buckets to put fresh questions first explicitly).
+  // Selection order within every bucket: fresh questions first,
+  // then important questions, then weakest / least-data topics.
+  // The comparator is shared by the bucket fill and the shortfall
+  // fill so both agree; when no question is flagged important it
+  // reduces to the previous fresh + topic-priority order.
+  const compareForSelection = (a: BuilderQuestion, b: BuilderQuestion): number => {
+    const freshDiff = Number(recentCorrect.has(a.id)) - Number(recentCorrect.has(b.id))
+    if (freshDiff !== 0) return freshDiff
+    const importantDiff = Number(b.isImportant ?? false) - Number(a.isImportant ?? false)
+    if (importantDiff !== 0) return importantDiff
+    return byTopicPriority(a, b)
+  }
   for (const d of ['easy', 'medium', 'hard'] as Difficulty[]) {
-    buckets[d].sort((a, b) => {
-      const freshDiff = Number(recentCorrect.has(a.id)) - Number(recentCorrect.has(b.id))
-      if (freshDiff !== 0) return freshDiff
-      return byTopicPriority(a, b)
-    })
+    buckets[d].sort(compareForSelection)
   }
   pickFrom('easy', targets.easy)
   pickFrom('medium', targets.medium)
   pickFrom('hard', targets.hard)
-  // Fill any shortfall from whatever remains, in topic-priority order.
-  const remaining = [...buckets.easy, ...buckets.medium, ...buckets.hard].sort((a, b) => {
-    const freshDiff = Number(recentCorrect.has(a.id)) - Number(recentCorrect.has(b.id))
-    if (freshDiff !== 0) return freshDiff
-    return byTopicPriority(a, b)
-  })
+  // Fill any shortfall from whatever remains, in selection order.
+  const remaining = [...buckets.easy, ...buckets.medium, ...buckets.hard].sort(compareForSelection)
   while (picked.length < take && remaining.length > 0) {
     const q = remaining.shift()
     if (q) picked.push(q)

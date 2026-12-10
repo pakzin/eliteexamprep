@@ -183,6 +183,91 @@ load their workers and language data from a CDN at runtime, so
 extraction needs an internet connection in the browser. If extraction
 cannot run, the paste-text path still works in full.
 
+## Past-paper PDFs (source papers)
+
+Separate from the authored practice papers above, the `pastPapers`
+collection holds one row per source PDF — a question paper (QP) or
+its mark scheme (MS) — from the partner's CAIE scrape (17 subject
+files, 2,291 papers; only the maths codes are imported here, and
+only 9709 Mathematics has a matching live subject today).
+Students browse them at subject level in `/app/study`, grouped by
+year/session, with QP/MS pairs linked; a paper opens its source
+PDF in a new tab — the PDF is never re-hosted, and students never
+receive the extracted text (superAdmin-only field). Imported rows
+start as `draft` for super-admin review.
+
+```bash
+# Dry run against the real partner files (directory outside the repo):
+PAST_PAPERS_JSON_DIR=/path/to/partner/data npm run import:past-papers -- --codes 9709 --dry-run
+# Real import into the local database:
+PAST_PAPERS_JSON_DIR=/path/to/partner/data npm run import:past-papers -- --codes 9709
+```
+
+The importer dedupes by `paperKey` (re-runs are safe), derives the
+level from the syllabus code (97xx ⇒ A-Level — the JSON `level`
+field wrongly says "O Level" for A-Level files), resolves subjects
+only through the explicit maths mapping in
+`src/lib/past-papers.ts` (never auto-creating subjects or grants),
+and pairs QP↔MS afterwards. A superAdmin-only import route
+(`POST /api/app/past-papers/import`, preview then confirm) takes a
+single subject file for small imports. From a past-paper row, a
+super admin can prefill the OCR review screen at
+`/admin/ocr?pastPaper=<id>` with the row's extracted text instead
+of re-OCRing a PDF. Partner JSON files are never committed (see
+`PAST_PAPERS_JSON_DIR` in `.env.example`); unit tests use the small
+hand-written fixture in `tests/fixtures/past-papers-9709.json`.
+The `papers` collection (exam sittings, linked from questions)
+and authored `paper` learning content are unchanged.
+
+### Question provenance and importance (past-paper preparation)
+
+Questions carry provenance and two deliberately separate importance
+signals (migration `20261210_072356`):
+
+- `pastPaper` — the source `pastPapers` row a question was
+  extracted from, when known. Staff-only (students never receive
+  the link); set automatically when a question is saved from
+  `/admin/ocr?pastPaper=<id>` (the import route accepts a batch
+  `pastPaperId`, validated against an existing row). Distinct
+  from `paper` (the exam sitting).
+- `importanceScore` / `timesSeen` / `yearsSeen` — the AUTOMATIC
+  signal: distinct years (score) and total appearances of the
+  question's stem family across past papers, from frequency
+  analysis (`src/lib/question-importance.ts`, threshold
+  parameterised, default 3+ distinct years). Read-only in the
+  admin panel; a signal, never a verdict.
+- `isImportant` — the HUMAN flag, set only by a super admin after
+  review. Only flagged questions are labelled "Most important" to
+  students; signal-only questions read "Frequently asked".
+
+Students see the marker in the library, in single-question
+practice, and in practice sessions (`publicSessionQuestion`
+projection; the `pastPaper` link is never in a student
+projection). Practice sessions weight important questions first
+within their difficulty bucket (fresh-first still wins), whether
+the flag came from the human flag or the frequency signal
+(`src/lib/session-builder.ts` — agnostic to how it was set).
+
+Extraction spike (read-only, no database, no publishing —
+`npm run spike:extract-9709`, report written outside the repo):
+the existing OCR parser, adapted for plain `extractedText`
+(`src/lib/past-paper-extraction.ts`: page-furniture stripping,
+end-of-paper cut, guarded bare-number question starts), over all
+168 real 9709 question papers, 2022–2026: 1,260 candidates,
+98.7% with marks captured, 72.9% with parts. Stems are lossy
+(flattened superscripts/symbols; diagram-only questions have no
+text-layer number and merge into the previous candidate), and
+mark schemes are tabular method-mark prose, so no clean correct
+answers come out of them — candidates always need a human to
+supply topic + answer at `/admin/ocr`, and nothing auto-publishes.
+Frequency finding: stem families almost never repeat across
+years (1,169 families seen in 1 year, 3 in 2 years, 0 in 3+),
+so stem-level frequency does not, on its own, define "very
+important" — see the open questions in `ITERATION_LOG.md`. No
+batch job applies frequency results to questions yet; scores
+are set by hand in the admin panel (or by the analysis, once
+the definition is settled).
+
 ## Teacher tools (`/portal`)
 
 - **Assignments** (`/portal/assignments`): topic practice, quiz or study
@@ -530,6 +615,7 @@ src/
   collections/               Payload collections + access functions
     Users.ts Organizations.ts ExamAccess.ts Classes.ts Invites.ts
     Curriculum.ts            qualifications / boards / subjects / topics / papers
+    PastPapers.ts            pastPapers: one row per source PDF (QP/MS), grant-scoped, extractedText superAdmin-only
     Media.ts Questions.ts    Learning.ts (bookmarks, attempts, topicPerformance)
     StudyContent.ts          lectures, learningContents (draft/published + snapshot),
                              quizAttempts, completions
@@ -563,6 +649,7 @@ src/
                              admin KaTeX preview field + overview + import views
   seed/github.ts             GitHub/local data loading for the seed
 scripts/seed.ts              pnpm seed — idempotent import + demo orgs
+scripts/import-past-papers.ts  pnpm import:past-papers — partner past-paper PDFs (draft, deduped by paperKey)
 data/github/                 bundled sample data (fallback import source)
 src/migrations/              Payload migrations (Neon)
 tests/                       Vitest: marking, mastery, access rules, import mapper,

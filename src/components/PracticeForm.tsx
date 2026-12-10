@@ -6,6 +6,8 @@ import { MathBlock, MathText } from '@/components/MathText'
 import { MathInput } from '@/components/MathInput'
 import { QuestionDiagram } from '@/components/QuestionDiagram'
 import { normalizeQuestionImages, type QuestionImage } from '@/lib/sessions'
+import { ImportanceBadge } from '@/components/ImportanceBadge'
+import type { ImportanceDisplay } from '@/lib/question-importance'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -22,6 +24,7 @@ export interface PublicQuestion {
   marks: number
   difficulty: string
   images?: unknown
+  importance?: ImportanceDisplay
 }
 
 export function PracticeForm({
@@ -90,6 +93,7 @@ export function PracticeForm({
         <Badge variant="outline" className="capitalize">
           {question.difficulty}
         </Badge>
+        <ImportanceBadge importance={question.importance} />
       </p>
 
       <div className="mt-4">

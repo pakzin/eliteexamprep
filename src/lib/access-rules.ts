@@ -62,6 +62,62 @@ export interface StudyContentLike {
   isActive: boolean
 }
 
+export interface PastPaperLike {
+  id: string
+  subjectId: string
+  status: 'draft' | 'published'
+  isActive: boolean
+}
+
+/**
+ * Past-paper PDF rule (see src/lib/past-papers.ts for why this is
+ * distinct from authored `paper` learning content). Students read
+ * only *published*, active rows whose subject is covered by a live
+ * grant of their own organization — the same grant rule as study
+ * content. OrgAdmins/teachers read active rows for grant-covered
+ * subjects of their own organization, including drafts (so staff
+ * can review before publishing), with no class scoping: content
+ * access in this app is grant-scoped, not class-scoped.
+ * SuperAdmins read everything. The extracted text itself is a
+ * separate field-level rule (superAdmin only) — see
+ * projectPastPaperForReader and the collection field access.
+ */
+export function canReadPastPaper(
+  actor: Actor,
+  paper: PastPaperLike,
+  grants: ExamAccessLike[],
+  organization: OrganizationLike | null,
+  now: Date = new Date(),
+): boolean {
+  if (actor.role === 'superAdmin') return true
+  if (actor.role !== 'student' && actor.role !== 'orgAdmin' && actor.role !== 'teacher') return false
+  if (!actor.organizationId) return false
+  if (organization && organization.status !== 'active') return false
+  if (!paper.isActive) return false
+  if (actor.role === 'student' && paper.status !== 'published') return false
+  return grants.some((grant) => {
+    if (grant.organizationId !== actor.organizationId) return false
+    if (!grant.isActive) return false
+    if (grant.subjectId !== paper.subjectId) return false
+    const start = new Date(grant.startDate).getTime()
+    const end = new Date(grant.endDate).getTime()
+    const t = now.getTime()
+    return t >= start && t <= end
+  })
+}
+
+/** Student-only past-paper rule, mirroring canStudentReadContent. */
+export function canStudentReadPastPaper(
+  actor: Actor,
+  paper: PastPaperLike,
+  grants: ExamAccessLike[],
+  organization: OrganizationLike | null,
+  now: Date = new Date(),
+): boolean {
+  if (actor.role !== 'student') return false
+  return canReadPastPaper(actor, paper, grants, organization, now)
+}
+
 /**
  * Student study-content rule: like questions, but gated on publication.
  * A student reads only *published*, active content whose subject is
@@ -311,6 +367,24 @@ export function canReadAssignment(
   if (actor.role === 'teacher') return (scope.teacherClassIds ?? []).includes(assignment.classId)
   if (actor.role === 'student') return (scope.studentClassIds ?? []).includes(assignment.classId)
   return false
+}
+
+/**
+/**
+ * Question provenance: the `pastPaper` link (which source PDF a
+ * question was extracted from) is staff-only, like the answer
+ * keys. Students receive the importance MARKER (isImportant /
+ * importanceScore / yearsSeen / timesSeen — signals about how
+ * often a stem appears, never answers or source text) but never
+ * the link itself; the session and library projections are
+ * whitelists, so the link cannot leak through them either. The
+ * same rule is enforced at field level on the collection
+ * (src/collections/Questions.ts); this helper is the unit-tested
+ * statement of it.
+ */
+export function canReadQuestionPastPaperLink(actor: Actor | null | undefined): boolean {
+  if (!actor) return false
+  return actor.role === 'superAdmin' || actor.role === 'orgAdmin' || actor.role === 'teacher'
 }
 
 /**

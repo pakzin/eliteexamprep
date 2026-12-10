@@ -3,6 +3,7 @@ import { canReadAssignment, idOf } from '@/lib/access-rules'
 import { getSessionUser } from '@/lib/auth'
 import { getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
+import { isSignalImportant } from '@/lib/question-importance'
 import { buildSessionQuestions } from '@/lib/session-builder'
 import { masterySnapshot, publicSessionQuestion, sessionTotalMarks } from '@/lib/sessions'
 import { createSessionSchema } from '@/lib/validation'
@@ -193,6 +194,11 @@ export async function POST(request: NextRequest) {
         subjectId: idOf(q.subject) ?? subjectId,
         difficulty: q.difficulty ?? 'medium',
         marks: q.marks ?? 1,
+        // Importance weighting is agnostic to how the flag/signal
+        // was set: the human flag OR the frequency signal (3+
+        // distinct years) surfaces the question first in its
+        // bucket. See src/lib/question-importance.ts.
+        isImportant: q.isImportant === true || isSignalImportant({ yearsSeen: q.yearsSeen, importanceScore: q.importanceScore }),
       })),
       masteryByTopic: performances.map((p) => ({
         topicId: idOf(p.topic) ?? '',

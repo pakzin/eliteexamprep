@@ -4,7 +4,8 @@ import { kindLabels } from '@/lib/learning-content'
 import { bestAttempt, newestAttempts, scorePercent } from '@/lib/learning-content'
 import { getSessionUser } from '@/lib/auth'
 import { getPayloadClient } from '@/lib/payload'
-import { loadStudyResources, type StudyResourceView } from '@/lib/study'
+import { loadPastPapers, loadStudyResources, type StudyResourceView } from '@/lib/study'
+import { browseRowLabel, type PastPaperYearGroup } from '@/lib/past-papers'
 import { idOf } from '@/lib/access-rules'
 import { buildSubjectCards, type SubjectCardKind } from '@/lib/subject-cards'
 import { PageHeader } from '@/components/app/PageHeader'
@@ -76,6 +77,9 @@ export default async function StudyLibraryPage({
     attemptedIds: new Set(attemptsByContent.keys()),
   })
   const selectedSubject = params.subject ? subjects.find((s) => s.id === params.subject) : undefined
+  const pastPaperGroups: PastPaperYearGroup[] = selectedSubject
+    ? await loadPastPapers(payload, user, selectedSubject.id)
+    : []
   const subjectParamInvalid = Boolean(params.subject) && !selectedSubject
   const visible = selectedSubject
     ? resources.filter((r) => r.subject?.id === selectedSubject.id && (kind === '' || r.kind === kind))
@@ -157,6 +161,62 @@ export default async function StudyLibraryPage({
                 />
               ))}
             </ul>
+          )}
+
+          {pastPaperGroups.length > 0 && (
+            <section className="mt-8" aria-label="Past paper PDFs">
+              <h3 className="text-lg font-semibold">Past paper PDFs</h3>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Original exam papers from the publisher&apos;s site — separate from the practice papers above.
+                Papers open in a new tab; the PDF itself is not hosted here.
+              </p>
+              {pastPaperGroups.map((yearGroup) => (
+                <div key={yearGroup.year} data-testid="past-paper-group" className="mt-4">
+                  <h4 className="text-base font-semibold tnum">{yearGroup.year}</h4>
+                  {yearGroup.sessions.map((sessionGroup) => (
+                    <div key={sessionGroup.session} className="mt-2">
+                      <h5 className="text-muted-foreground text-sm font-medium">{sessionGroup.sessionLabel}</h5>
+                      <ul className="mt-1 space-y-2">
+                        {sessionGroup.papers.map((paper) => (
+                          <li key={paper.id}>
+                            <Card>
+                              <CardContent className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-sm">
+                                  {browseRowLabel(paper)}
+                                  {paper.pages ? <span className="text-muted-foreground"> · {paper.pages} pages</span> : null}
+                                </span>
+                                <span className="flex flex-wrap items-center gap-3">
+                                  {paper.pairedSourceUrl && (
+                                    <a
+                                      href={paper.pairedSourceUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      data-testid="past-paper-paired-link"
+                                      className="text-sm font-medium underline underline-offset-2"
+                                    >
+                                      {paper.type === 'qp' ? 'Mark scheme' : 'Question paper'}
+                                    </a>
+                                  )}
+                                  <a
+                                    href={paper.sourceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    data-testid="past-paper-link"
+                                    className="text-sm font-medium underline underline-offset-2"
+                                  >
+                                    Open PDF
+                                  </a>
+                                </span>
+                              </CardContent>
+                            </Card>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </section>
           )}
         </div>
       ) : subjectParamInvalid ? (

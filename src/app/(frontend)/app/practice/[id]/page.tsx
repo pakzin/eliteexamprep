@@ -4,6 +4,7 @@ import { PracticeForm } from '@/components/PracticeForm'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/app/PageHeader'
 import { aiEnabled } from '@/lib/ai-gateway'
+import { resolveImportanceDisplay } from '@/lib/question-importance'
 import { getSessionUser } from '@/lib/auth'
 import { getLiveGrants } from '@/lib/grants'
 import { getPayloadClient } from '@/lib/payload'
@@ -60,6 +61,12 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
               marks: question.marks,
               difficulty: question.difficulty,
               images: question.images ?? [],
+              importance: resolveImportanceDisplay({
+                isImportant: question.isImportant,
+                yearsSeen: question.yearsSeen,
+                timesSeen: question.timesSeen,
+                importanceScore: question.importanceScore,
+              }),
             }}
           />
         </CardContent>
